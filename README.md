@@ -1,5 +1,11 @@
 # 🌿 FarmSense AI
 
+[![Live App](https://img.shields.io/badge/Live%20Demo-Streamlit%20Cloud-10B981?style=for-the-badge&logo=streamlit&logoColor=white)](https://farmsence.streamlit.app/)
+[![GitHub Repo](https://img.shields.io/badge/GitHub-Farm--Sense--AI---0F2417?style=for-the-badge&logo=github)](https://github.com/mjpatel043-hash/Farm-Sense-AI-)
+
+**Live Deployment:** **https://farmsence.streamlit.app/**  
+**GitHub Repository:** **https://github.com/mjpatel043-hash/Farm-Sense-AI-**
+
 **Bilingual (English & हिन्दी) Crop Leaf Disease Screening, Custom Farmer Solutions, and Voice-Enabled Agricultural Assistant**
 
 FarmSense AI is an accessible, safety-first web application designed to help small and marginal farmers screen crop leaf photos early, understand look-alike symptoms, get immediate practical solutions, and listen to guidance aloud in **Hindi** or **English**.
@@ -102,8 +108,8 @@ Double-click **`run_app.bat`** (or run `.\run_app.ps1` in PowerShell). It create
 ### Option 2: Manual Setup
 ```bash
 # 1. Clone repository and enter folder
-git clone <your-repo-url>
-cd FarmSense-AI
+git clone https://github.com/mjpatel043-hash/Farm-Sense-AI-.git
+cd Farm-Sense-AI-
 
 # 2. Create and activate virtual environment
 python -m venv .venv
