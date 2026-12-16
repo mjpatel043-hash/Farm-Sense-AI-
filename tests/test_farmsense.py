@@ -1,0 +1,92 @@
+"""
+Automated test suite for FarmSense AI.
+Covers i18n parity, Rice & crop custom solutions, safety guardrails,
+real ViT inference & scope checks, voice sanitization, and Streamlit AppTest.
+"""
+
+import os
+import sys
+import unittest
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("HF_HOME", str(ROOT / ".cache" / "huggingface"))
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
+import crop_knowledge  # noqa: E402
+import i18n  # noqa: E402
+import leaf_classifier  # noqa: E402
+import voice_assistant  # noqa: E402
+
+
+class TestFarmSenseCore(unittest.TestCase):
+    def test_i18n_key_parity_and_non_empty(self):
+        en_keys = set(i18n.STRINGS["en"].keys())
+        hi_keys = set(i18n.STRINGS["hi"].keys())
+        self.assertEqual(en_keys, hi_keys)
+        for lang in ("en", "hi"):
+            for k, v in i18n.STRINGS[lang].items():
+                self.assertTrue(v.strip(), f"Empty i18n value for {lang}.{k}")
+
+    def test_crop_knowledge_look_alike_hi_present(self):
+        for crop, guide in crop_knowledge.CROP_GUIDES.items():
+            for issue in guide["common_leaf_issues"]:
+                self.assertIn("look_alike_hi", issue, f"Missing look_alike_hi in {crop} -> {issue['name']}")
+                self.assertIn("solution_hi", issue, f"Missing solution_hi in {crop} -> {issue['name']}")
+
+    def test_rice_custom_solutions_bilingual(self):
+        sol_en = crop_knowledge.get_custom_crop_solution("Rice", "yellow leaves in rice", lang="en")
+        sol_hi = crop_knowledge.get_custom_crop_solution("Rice", "धान की पत्ती पीली हो रही है", lang="hi")
+        self.assertTrue(len(sol_en["steps"]) >= 2)
+        self.assertTrue(len(sol_hi["steps"]) >= 2)
+
+    def test_chemical_dosage_safety_guardrail(self):
+        reply_en = crop_knowledge.offline_chat_fallback("What ml per liter pesticide dosage to spray?", "Rice", lang="en")
+        reply_hi = crop_knowledge.offline_chat_fallback("कितने ml दवा मिलाकर स्प्रे करें?", "Rice", lang="hi")
+        self.assertIn("never prescribes pesticide mixing", reply_en)
+        self.assertIn("सटीक मात्रा नहीं बताता", reply_hi)
+
+    def test_real_vit_and_honest_scope_guard(self):
+        img = Image.new("RGB", (224, 224), (42, 130, 48))
+        ImageDraw.Draw(img).ellipse((45, 45, 175, 175), fill=(70, 165, 65))
+        res_rice = leaf_classifier.classify_leaf_image(img, "Rice")
+        self.assertTrue(res_rice.success)
+        self.assertTrue(res_rice.is_real_prediction)
+        self.assertEqual(res_rice.result_kind, "REAL_VIT")
+
+        res_cotton = leaf_classifier.classify_leaf_image(img, "Cotton")
+        self.assertFalse(res_cotton.success)
+        self.assertFalse(res_cotton.is_real_prediction)
+        self.assertEqual(res_cotton.result_kind, "SCOPE_SKIPPED")
+
+    def test_simulated_demo_marked_not_real(self):
+        demo = leaf_classifier.create_simulated_demo_result("Cotton", "Suspected Disease")
+        self.assertTrue(demo.success)
+        self.assertFalse(demo.is_real_prediction)
+        self.assertEqual(demo.result_kind, "DEMO_SIMULATED")
+
+    def test_voice_sanitization_preserves_hindi(self):
+        cleaned = voice_assistant.clean_text_for_speech("**धान** में `यूरिया` रोकें! [KVK](https://example.com)")
+        self.assertIn("धान", cleaned)
+        self.assertNotIn("**", cleaned)
+        self.assertNotIn("https://", cleaned)
+
+    def test_streamlit_apptest_pages(self):
+        from streamlit.testing.v1 import AppTest
+
+        at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
+        at.run()
+        self.assertFalse(at.exception)
+        self.assertEqual(len(at.sidebar.radio), 0)
+
+        for label_frag in ("Leaf Disease Check", "Crop Assistant & Voice", "Crop Disease Guide", "About & Architecture"):
+            btns = [b for b in at.button if label_frag in b.label]
+            self.assertTrue(btns, f"Missing top nav button {label_frag}")
+            btns[0].click().run()
+            self.assertFalse(at.exception, f"Exception on {label_frag}: {at.exception}")
+
+
+if __name__ == "__main__":
+    unittest.main()
