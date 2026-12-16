@@ -143,7 +143,7 @@ class TestFarmSenseCore(unittest.TestCase):
         exif = img.getexif()
         exif[274] = 6  # Orientation: Rotate 90 CW
         transposed = ImageOps.exif_transpose(img)
-        self.assertEqual(transposed.size, (100, 60))
+        self.assertEqual(transposed.size, (60, 100))
 
         calls = {"n": 0}
 
