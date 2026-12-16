@@ -1,7 +1,8 @@
 """
 Automated test suite for FarmSense AI.
 Covers i18n parity, Rice & crop custom solutions, safety guardrails,
-real ViT inference & scope checks, voice sanitization, and Streamlit AppTest.
+real ViT inference & scope checks, voice sanitization, continuous Gemini prompt handling,
+no-extra-key-prompt compliance, and Streamlit AppTest in Dark & Light modes.
 """
 
 import os
@@ -16,8 +17,10 @@ os.environ.setdefault("HF_HOME", str(ROOT / ".cache" / "huggingface"))
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 import crop_knowledge  # noqa: E402
+import gemini_service  # noqa: E402
 import i18n  # noqa: E402
 import leaf_classifier  # noqa: E402
+import ui_styles  # noqa: E402
 import voice_assistant  # noqa: E402
 
 
@@ -73,6 +76,29 @@ class TestFarmSenseCore(unittest.TestCase):
         self.assertNotIn("**", cleaned)
         self.assertNotIn("https://", cleaned)
 
+    def test_gemini_prompt_history_no_duplicate_and_sanitizes_errors(self):
+        hist = [
+            {"role": "user", "content": "Why do rice leaves have spots?"},
+            {"role": "assistant", "content": "Could be Brown Spot or Leaf Blast."},
+            {"role": "user", "content": "What should I do tomorrow?"},
+        ]
+        prompt = gemini_service._build_chat_prompt("What should I do tomorrow?", "Rice", hist, "English", "en", None)
+        self.assertEqual(prompt.count("What should I do tomorrow?"), 1)
+        self.assertIn("Why do rice leaves have spots?", prompt)
+        sanitized = gemini_service._sanitize_error("Failed with key SECRET_ABC_123", "SECRET_ABC_123")
+        self.assertNotIn("SECRET_ABC_123", sanitized)
+        self.assertIn("[REDACTED]", sanitized)
+
+    def test_no_extra_api_key_prompts_and_theme_css_selectors(self):
+        app_txt = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertNotIn("runtime_gemini_key", app_txt)
+        self.assertNotIn("sidebar_gemini_key_input", app_txt)
+        self.assertNotIn("inline_gemini_key_input", app_txt)
+        for theme in ("dark", "light"):
+            css = ui_styles._build_theme_css(theme)
+            for sel in ('[data-testid="stBottom"]', '[data-testid="stChatInput"]', '[data-testid="stFileUploaderDropzone"]', '[data-testid="stPopoverBody"]', '[data-testid="stAlert"]', '[data-testid="stMetricValue"]'):
+                self.assertIn(sel, css, f"Missing {sel} in {theme} CSS")
+
     def test_streamlit_apptest_pages_light_and_dark(self):
         from streamlit.testing.v1 import AppTest
 
@@ -82,7 +108,6 @@ class TestFarmSenseCore(unittest.TestCase):
         self.assertEqual(len(at.sidebar.radio), 0)
         self.assertEqual(at.session_state["theme"], "dark")
 
-        # Verify all 5 pages in Dark mode, then toggle to Light mode and verify all 5 pages
         for expected_theme in ("dark", "light"):
             if at.session_state["theme"] != expected_theme:
                 toggle = [b for b in at.button if b.key == "top_theme_toggle"][0]

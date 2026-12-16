@@ -158,7 +158,7 @@ def synthesize_offline_wav(text: str, rate: int = 165) -> Tuple[Optional[bytes],
                 pass
 
 
-def render_browser_tts_button(text: str, widget_id: str, lang: str = "en-IN"):
+def render_browser_tts_button(text: str, widget_id: str, lang: str = "en-IN", theme: str = "dark"):
     """Render a colorful animated Browser Web Speech API Play / Stop control."""
     speech_text = clean_text_for_speech(text)
     if not speech_text:
@@ -169,18 +169,23 @@ def render_browser_tts_button(text: str, widget_id: str, lang: str = "en-IN"):
     safe_id = html.escape(re.sub(r"[^a-zA-Z0-9_-]", "_", widget_id))
     btn_label = "🔊 हिन्दी में सुनें" if lang.startswith("hi") else "🔊 Read Aloud"
     stop_label = "⏹ रोकें" if lang.startswith("hi") else "⏹ Stop"
+    is_dark = theme == "dark"
+    stop_bg = "#13281C" if is_dark else "#ECFDF5"
+    stop_fg = "#ECFDF5" if is_dark else "#065F46"
+    stop_bd = "#34D399" if is_dark else "#A7F3D0"
+    status_fg = "#A7F3D0" if is_dark else "#1B5E20"
 
     component_html = f"""
-    <div style="display:flex;align-items:center;gap:8px;font-family:Inter,sans-serif;padding:2px 0;">
+    <div style="display:flex;align-items:center;gap:8px;font-family:Inter,sans-serif;padding:2px 0;background:transparent;">
       <button id="play_{safe_id}" type="button"
         style="background:linear-gradient(135deg,#059669,#10B981);color:#fff;border:none;border-radius:10px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(16,185,129,0.28);transition:transform 0.15s ease;">
         {btn_label}
       </button>
       <button id="stop_{safe_id}" type="button"
-        style="background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;border-radius:10px;padding:7px 11px;font-size:13px;font-weight:600;cursor:pointer;">
+        style="background:{stop_bg};color:{stop_fg};border:1px solid {stop_bd};border-radius:10px;padding:7px 11px;font-size:13px;font-weight:600;cursor:pointer;">
         {stop_label}
       </button>
-      <span id="status_{safe_id}" style="font-size:12px;color:#3E5C42;font-weight:500;"></span>
+      <span id="status_{safe_id}" style="font-size:12px;color:{status_fg};font-weight:600;"></span>
     </div>
     <script>
       (function() {{

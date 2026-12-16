@@ -74,6 +74,10 @@ def _build_theme_css(theme: str = "dark") -> str:
     --fs-sev-mod-bg: #78350F;
     --fs-sev-mod-border: #FBBF24;
     --fs-sev-mod-text: #FEF3C7;
+    --fs-code-bg: #0D1B12;
+    --fs-code-text: #A7F3D0;
+    --fs-link: #34D399;
+    --fs-divider: rgba(167, 243, 208, 0.16);
     --fs-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
     --fs-shadow-md: 0 12px 30px rgba(0, 0, 0, 0.45);
     --fs-shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55);
@@ -143,6 +147,10 @@ def _build_theme_css(theme: str = "dark") -> str:
     --fs-sev-mod-bg: #FEF3C7;
     --fs-sev-mod-border: #FDE68A;
     --fs-sev-mod-text: #92400E;
+    --fs-code-bg: #EDF5EE;
+    --fs-code-text: #065F46;
+    --fs-link: #047857;
+    --fs-divider: rgba(15, 53, 29, 0.12);
     --fs-shadow-sm: 0 2px 10px rgba(10, 35, 18, 0.05);
     --fs-shadow-md: 0 12px 30px rgba(10, 35, 18, 0.08);
     --fs-shadow-lg: 0 20px 48px rgba(11, 43, 23, 0.18);
@@ -168,7 +176,14 @@ h1, h2, h3, h4, .fs-display {{
     color: var(--fs-text) !important;
 }}
 
-code, pre, .fs-mono {{ font-family: 'JetBrains Mono', monospace !important; }}
+code, pre, .fs-mono {{
+    font-family: 'JetBrains Mono', monospace !important;
+    background-color: var(--fs-code-bg) !important;
+    color: var(--fs-code-text) !important;
+}}
+
+a {{ color: var(--fs-link) !important; }}
+hr {{ border-color: var(--fs-divider) !important; }}
 
 .stApp {{
     background: var(--fs-bg-grad) !important;
@@ -181,7 +196,9 @@ code, pre, .fs-mono {{ font-family: 'JetBrains Mono', monospace !important; }}
     color: var(--fs-text) !important;
 }}
 
-[data-testid="stCaptionContainer"], .stCaption {{
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p,
+.stCaption {{
     color: var(--fs-text-muted) !important;
 }}
 
@@ -194,11 +211,19 @@ textarea, input {{
 }}
 
 div[data-baseweb="select"] span,
-div[data-baseweb="select"] svg,
+div[data-baseweb="select"] input {{
+    color: var(--fs-text) !important;
+}}
+
+div[data-baseweb="select"] svg {{
+    color: var(--fs-text-muted) !important;
+    fill: var(--fs-text-muted) !important;
+}}
+
 input::placeholder,
 textarea::placeholder {{
     color: var(--fs-text-muted) !important;
-    fill: var(--fs-text-muted) !important;
+    opacity: 0.85 !important;
 }}
 
 div[data-testid="stExpander"] {{
@@ -208,14 +233,29 @@ div[data-testid="stExpander"] {{
 }}
 
 div[data-testid="stExpander"] summary,
-div[data-testid="stExpander"] summary p {{
+div[data-testid="stExpander"] summary p,
+div[data-testid="stExpander"] svg {{
     color: var(--fs-text) !important;
+    fill: var(--fs-text) !important;
 }}
 
 div[data-testid="stFileUploaderDropzone"] {{
     background-color: var(--fs-surface-alt) !important;
     border: 1px dashed var(--fs-border-strong) !important;
     color: var(--fs-text) !important;
+}}
+
+div[data-testid="stFileUploaderDropzone"] span,
+div[data-testid="stFileUploaderDropzone"] small,
+[data-testid="stFileUploaderFileName"],
+[data-testid="stFileUploaderFileData"] {{
+    color: var(--fs-text-muted) !important;
+}}
+
+div[data-testid="stFileUploaderDropzone"] button {{
+    background: var(--fs-btn-bg) !important;
+    color: var(--fs-btn-text) !important;
+    border: 1px solid var(--fs-border-strong) !important;
 }}
 
 div[data-testid="stChatMessage"] {{
@@ -225,12 +265,30 @@ div[data-testid="stChatMessage"] {{
     color: var(--fs-text) !important;
 }}
 
+[data-testid="stBottom"],
+[data-testid="stBottom"] > div {{
+    background: var(--fs-bg) !important;
+    border-top: 1px solid var(--fs-border) !important;
+}}
+
+[data-testid="stChatInput"],
 [data-testid="stChatInput"] > div {{
     background-color: var(--fs-surface) !important;
     border: 1px solid var(--fs-border-strong) !important;
+    color: var(--fs-text) !important;
+}}
+
+[data-testid="stChatInput"] textarea {{
+    background-color: var(--fs-surface) !important;
+    color: var(--fs-text) !important;
+}}
+
+[data-testid="stChatInput"] button {{
+    color: var(--fs-accent-text) !important;
 }}
 
 [data-testid="stPopoverBody"],
+[data-testid="stPopoverBody"] *,
 div[data-baseweb="popover"],
 div[data-baseweb="menu"],
 ul[role="listbox"],
@@ -245,10 +303,22 @@ ul[role="listbox"],
     background-color: var(--fs-surface-soft) !important;
 }}
 
-[data-testid="stAlert"] {{
+[data-testid="stAlert"],
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] div {{
     background-color: var(--fs-surface-alt) !important;
     color: var(--fs-text) !important;
+}}
+
+[data-testid="stAlert"] {{
     border: 1px solid var(--fs-border-strong) !important;
+}}
+
+[data-testid="stMetricValue"],
+[data-testid="stMetricLabel"],
+[data-testid="stMetricLabel"] p,
+[data-testid="stMetricDelta"] {{
+    color: var(--fs-text) !important;
 }}
 
 [data-testid="stRadio"] label,
@@ -291,8 +361,16 @@ section[data-testid="stSidebar"] {{
     border-right: 1px solid var(--fs-border);
 }}
 
-section[data-testid="stSidebar"] * {{
-    color: var(--fs-text);
+section[data-testid="stSidebar"] h1,
+section[data-testid="stSidebar"] h2,
+section[data-testid="stSidebar"] h3,
+section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] label {{
+    color: var(--fs-text) !important;
+}}
+
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {{
+    color: var(--fs-text-muted) !important;
 }}
 
 /* Style native st.container(border=True) as elevated cards */
@@ -389,6 +467,13 @@ section[data-testid="stSidebar"] * {{
 }}
 
 .stButton > button:hover::after {{ animation: shimmerSweep 0.72s ease; }}
+
+.stButton > button:disabled {{
+    opacity: 0.55 !important;
+    cursor: not-allowed !important;
+    transform: none !important;
+    box-shadow: none !important;
+}}
 
 .stButton > button[kind="primary"] {{
     background: linear-gradient(135deg, #059669 0%, #10B981 50%, #0EA5E9 100%) !important;

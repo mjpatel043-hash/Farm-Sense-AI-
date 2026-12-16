@@ -85,7 +85,6 @@ DEFAULT_STATE = {
     "feedback_given": {},
     "tts_audio_cache": {},
     "custom_solution_result": None,
-    "runtime_gemini_key": "",
 }
 for k, v in DEFAULT_STATE.items():
     if k not in st.session_state:
@@ -144,7 +143,9 @@ def render_voice_output_controls(text: str, key_prefix: str, compact: bool = Fal
         if cache_key in st.session_state.tts_audio_cache:
             data, fmt = st.session_state.tts_audio_cache[cache_key]
             st.audio(data, format=fmt)
-        render_browser_tts_button(text, widget_id=f"{key_prefix}_{lang_code}", lang=lang_code)
+        render_browser_tts_button(
+            text, widget_id=f"{key_prefix}_{lang_code}", lang=lang_code, theme=st.session_state.theme
+        )
         return
 
     c_audio, c_browser = st.columns([1.3, 1.15])
@@ -160,7 +161,9 @@ def render_voice_output_controls(text: str, key_prefix: str, compact: bool = Fal
             data, fmt = st.session_state.tts_audio_cache[cache_key]
             st.audio(data, format=fmt)
     with c_browser:
-        render_browser_tts_button(text, widget_id=f"{key_prefix}_{lang_code}", lang=lang_code)
+        render_browser_tts_button(
+            text, widget_id=f"{key_prefix}_{lang_code}", lang=lang_code, theme=st.session_state.theme
+        )
 
 
 def render_feedback_widget(item_id: str, context_label: str):
@@ -279,7 +282,7 @@ lang_short = get_lang_short()
 is_hi = lang_short == "hi"
 cur_theme = st.session_state.theme
 
-# Sidebar: collapsed by default, System Diagnostics & optional Gemini key only (no duplicate navigation)
+# Sidebar: collapsed by default, read-only System Diagnostics & Feedback (no duplicate nav or API key prompt)
 with st.sidebar:
     st.markdown(f"### ⚙️ {t('sidebar_title', lang_short)}")
     st.caption(t("sidebar_caption", lang_short))
@@ -288,18 +291,8 @@ with st.sidebar:
     st.markdown(f"**{t('diag_gemini', lang_short)}:** {'🟢' if gemini_ok else '🟡'} {gemini_msg}")
     st.markdown(f"**{t('diag_voice', lang_short)}:** {'🟢' if tts_ok else '🟡'} {tts_msg}")
     st.divider()
-    entered_key = st.text_input(
-        t("api_key_label", lang_short),
-        value=st.session_state.runtime_gemini_key,
-        type="password",
-        placeholder=t("api_key_ph", lang_short),
-        key="sidebar_gemini_key_input",
-    )
-    if entered_key != st.session_state.runtime_gemini_key:
-        st.session_state.runtime_gemini_key = entered_key.strip()
-        st.rerun()
     if st.button(t("api_test_btn", lang_short), key="sidebar_test_gemini", use_container_width=True):
-        with st.spinner("Testing Gemini..."):
+        with st.spinner("Checking Gemini service..."):
             ok, msg = test_gemini_connection()
         if ok:
             st.success(msg)
@@ -357,9 +350,14 @@ st.write("")
 
 
 def render_dashboard():
-    # Compact inline active crop selector on dashboard
-    crop_row_l, crop_row_r = st.columns([2.4, 1])
-    with crop_row_r:
+    render_hero_banner(
+        eyebrow=t("hero_eyebrow", lang_short),
+        heading=t("hero_heading", lang_short),
+        body=t("hero_body", lang_short),
+    )
+
+    crop_col, info_col = st.columns([1.2, 2.2], gap="medium")
+    with crop_col:
         st.session_state.selected_crop = st.selectbox(
             f"🌾 {t('crop_label', lang_short)}",
             SUPPORTED_CROPS,
@@ -375,19 +373,15 @@ def render_dashboard():
     overview_txt = guide["overview_hi"] if is_hi else guide["overview"]
     scouting_txt = guide["scouting_tip_hi"] if is_hi else guide["scouting_tip"]
 
+    with info_col:
+        st.info(f"{guide['emoji']} **{crop_name}** ({season_txt}) — {scouting_txt}")
+
     history = st.session_state.scan_history
     real_scans = sum(1 for item in history if item["is_real"])
     demo_scans = sum(1 for item in history if item["kind"] == "DEMO_SIMULATED")
     fb_stats = st.session_state.feedback_stats
     total_fb = fb_stats["helpful"] + fb_stats["not_helpful"]
     fb_rate = f"{(fb_stats['helpful'] / total_fb * 100):.0f}%" if total_fb else "—"
-
-    with crop_row_l:
-        render_hero_banner(
-            eyebrow=t("hero_eyebrow", lang_short),
-            heading=t("hero_heading", lang_short),
-            body=t("hero_body", lang_short),
-        )
 
     k1, k2, k3, k4 = st.columns(4, gap="medium")
     with k1:
@@ -651,7 +645,7 @@ def render_leaf_check():
                 {
                     "time": datetime.now().strftime("%H:%M:%S"),
                     "crop": crop,
-                    "label": demo_res.display_label,
+                    "label": format_label_for_display(demo_res.raw_label, lang=lang_short),
                     "confidence": demo_res.confidence,
                     "is_real": False,
                     "kind": "DEMO_SIMULATED",
@@ -742,28 +736,7 @@ def render_crop_assistant():
     if gemini_ok:
         st.success(f"🟢 {t('gemini_live_banner', lang_short)}")
     else:
-        st.warning(f"🟡 {t('gemini_offline_banner', lang_short)}")
-        with st.expander(t("inline_key_title", lang_short), expanded=True):
-            c_key, c_btn = st.columns([2.2, 1])
-            with c_key:
-                inline_key = st.text_input(
-                    t("api_key_label", lang_short),
-                    value=st.session_state.runtime_gemini_key,
-                    type="password",
-                    placeholder=t("api_key_ph", lang_short),
-                    key="inline_gemini_key_input",
-                    label_visibility="collapsed",
-                )
-            with c_btn:
-                if st.button(t("inline_key_apply", lang_short), key="inline_activate_key", type="primary", use_container_width=True):
-                    st.session_state.runtime_gemini_key = inline_key.strip()
-                    with st.spinner("Testing..."):
-                        ok, msg = test_gemini_connection()
-                    if ok:
-                        st.success(msg)
-                        st.rerun()
-                    else:
-                        st.error(msg)
+        st.info(f"🟡 {t('gemini_offline_banner', lang_short)}")
 
     # Build optional recent leaf scan context so chat can answer follow-ups about the user's leaf
     last_scan_summary = None
@@ -806,9 +779,15 @@ def render_crop_assistant():
                         selected_crop=crop,
                         language_hint=get_lang_name(),
                         lang=lang_short,
+                        chat_history=st.session_state.chat_history,
                     )
                 st.session_state.chat_history.append(
-                    {"role": "assistant", "content": reply["text"], "source": reply["source"]}
+                    {
+                        "role": "assistant",
+                        "content": reply["text"],
+                        "source": reply["source"],
+                        "error": reply.get("error"),
+                    }
                 )
                 st.rerun()
 
@@ -1053,6 +1032,8 @@ def render_about():
 
     st.subheader(t("about_limits", lang_short))
     st.markdown(t("about_limits_md", lang_short))
+
+    render_disclaimer_box(MEDICAL_AGRI_DISCLAIMER, lang=lang_short)
 
 
 active = st.session_state.active_page

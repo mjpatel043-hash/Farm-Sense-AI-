@@ -1,12 +1,12 @@
 """
 Server-side Gemini API integration using the official `google-genai` Python SDK.
 
-Optimized for low-latency farmer interaction:
-- Caches `genai.Client` per API key via `@st.cache_resource` (saves ~685 ms/call).
-- Sets `thinking_budget=0` and concise `max_output_tokens=480` (cuts response time by ~70-80%).
-- Supports token streaming (`stream_crop_assistant`) for <1s time-to-first-token.
+Reuses existing server-side configuration (`st.secrets`, environment variables, or `.env`)
+without prompting the user for extra API keys. Supports continuous multi-turn chat,
+streaming responses, multimodal leaf screening, spoken audio Q&A, and safe error handling.
 """
 
+import hashlib
 import importlib.util
 import os
 from typing import Dict, Generator, List, Optional, Tuple
@@ -38,13 +38,6 @@ def _read_local_env_key() -> Optional[str]:
 
 def _get_api_key() -> Optional[str]:
     try:
-        runtime_key = st.session_state.get("runtime_gemini_key", "")
-        if runtime_key and str(runtime_key).strip() and "YOUR_GOOGLE" not in str(runtime_key):
-            return str(runtime_key).strip()
-    except Exception:
-        pass
-
-    try:
         key = st.secrets.get("GEMINI_API_KEY", None)
         if key and str(key).strip() and "YOUR_GOOGLE" not in str(key):
             return str(key).strip()
@@ -58,14 +51,25 @@ def _get_api_key() -> Optional[str]:
     return _read_local_env_key()
 
 
+def _sanitize_error(err: str, api_key: Optional[str]) -> str:
+    msg = str(err or "Unknown error")
+    if api_key and api_key in msg:
+        msg = msg.replace(api_key, "[REDACTED]")
+    return msg
+
+
 @st.cache_resource(show_spinner=False)
-def _get_cached_genai_client(api_key: str):
+def _get_cached_genai_client(key_fingerprint: str):
+    """Cache client by non-secret SHA-256 fingerprint; resolves key server-side."""
     from google import genai
     from google.genai import types
 
+    api_key = _get_api_key()
+    if not api_key:
+        return None
     try:
         opts = types.HttpOptions(
-            timeout=12000,
+            timeout=15000,
             retry_options=types.HttpRetryOptions(attempts=2),
         )
         return genai.Client(api_key=api_key, http_options=opts)
@@ -73,22 +77,24 @@ def _get_cached_genai_client(api_key: str):
         return genai.Client(api_key=api_key)
 
 
+def _get_client_and_key():
+    api_key = _get_api_key()
+    if not api_key:
+        return None, None
+    fp = hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:16]
+    return _get_cached_genai_client(fp), api_key
+
+
 def is_gemini_configured() -> Tuple[bool, str]:
     if importlib.util.find_spec("google.genai") is None:
         return False, "Missing `google-genai` package"
 
-    try:
-        if st.session_state.get("runtime_gemini_key", "").strip():
-            return True, "Connected via session API key"
-    except Exception:
-        pass
-
     if _get_api_key():
-        return True, "Connected via server-side API key"
-    return False, "No API key set (Offline Solutions Active)"
+        return True, "Connected via server-side configuration"
+    return False, "Server API key not configured (Offline Solutions Active)"
 
 
-def _build_fast_config(temperature: float, max_output_tokens: int = 480, use_thinking_zero: bool = True):
+def _build_fast_config(temperature: float, max_output_tokens: int = 500, use_thinking_zero: bool = True):
     from google.genai import types
 
     if use_thinking_zero:
@@ -111,16 +117,14 @@ def _build_fast_config(temperature: float, max_output_tokens: int = 480, use_thi
 def _generate_with_fallback_models(
     contents,
     temperature: float = 0.25,
-    max_output_tokens: int = 480,
+    max_output_tokens: int = 500,
 ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
-    api_key = _get_api_key()
-    if not api_key:
-        return None, None, "Gemini API key is not configured."
-
-    try:
-        client = _get_cached_genai_client(api_key)
-    except ImportError:
+    if importlib.util.find_spec("google.genai") is None:
         return None, None, "The `google-genai` library is not installed."
+
+    client, api_key = _get_client_and_key()
+    if not api_key or client is None:
+        return None, None, "Gemini API key is not configured on the server."
 
     cfg_fast = _build_fast_config(temperature=temperature, max_output_tokens=max_output_tokens, use_thinking_zero=True)
     cfg_plain = _build_fast_config(temperature=temperature, max_output_tokens=max_output_tokens, use_thinking_zero=False)
@@ -138,17 +142,16 @@ def _generate_with_fallback_models(
                     return response.text.strip(), model_name, None
                 break
             except Exception as exc:
-                last_error = str(exc)
-                # Retry without thinking_config only if the model rejected it (400 / thinking)
+                last_error = _sanitize_error(str(exc), api_key)
                 if cfg is cfg_fast and ("thinking" in last_error.lower() or "400" in last_error):
                     continue
                 break
 
-    return None, None, f"Gemini API error ({last_error})."
+    return None, None, f"Gemini service temporarily unavailable ({last_error})."
 
 
 def test_gemini_connection() -> Tuple[bool, str]:
-    """Verify live Gemini API connectivity with minimal latency."""
+    """Verify live Gemini API connectivity using existing server-side key."""
     text, model_used, err = _generate_with_fallback_models(
         "Reply with just two words: Connection Ready.",
         temperature=0.0,
@@ -156,7 +159,7 @@ def test_gemini_connection() -> Tuple[bool, str]:
     )
     if text:
         return True, f"Verified live connection ({model_used})"
-    return False, err or "Could not verify Gemini key."
+    return False, err or "Could not verify Gemini connection."
 
 
 def _format_offline_solution(offline: dict, lang: str = "en") -> str:
@@ -219,7 +222,6 @@ def explain_leaf_prediction(
 
     if image is not None:
         rgb_img = image.convert("RGB")
-        # Resize large photos before upload for fast multimodal screening
         rgb_img.thumbnail((640, 640))
         prompt = (
             f"Crop: '{selected_crop}'. Respond ONLY in {lang_label} with concise short bullets:\n"
@@ -258,18 +260,22 @@ def _build_chat_prompt(
     lang: str,
     last_scan_summary: Optional[str],
 ) -> str:
-    recent_history = chat_history[-6:] if chat_history else []
+    # Avoid duplicating user_question if the caller already appended it to chat_history
+    prior_turns = list(chat_history)
+    if prior_turns and prior_turns[-1].get("role") == "user" and prior_turns[-1].get("content") == user_question:
+        prior_turns = prior_turns[:-1]
+    recent_history = prior_turns[-10:]
     history_text = "\n".join(
         f"{msg['role'].capitalize()}: {msg['content']}" for msg in recent_history
-    )
+    ) or "None (first turn)"
     target_lang = "Hindi (Devanagari script, simple farmer-friendly language)" if lang == "hi" else language_hint
     scan_block = f"\nRecent Leaf Scan: {last_scan_summary}\n" if last_scan_summary else ""
     return (
         f"Crop: {selected_crop} | Language: {target_lang}{scan_block}\n"
-        f"History:\n{history_text}\n\n"
-        f"Farmer Question: {user_question}\n\n"
-        "Answer concisely in 4-5 short bullets: immediate field action + safe organic/cultural solution "
-        "(no chemical dosages), then end with 1 short helpful follow-up question."
+        f"Conversation History:\n{history_text}\n\n"
+        f"Current Farmer Question: {user_question}\n\n"
+        "Answer continuously based on the conversation history in 4-5 short bullets: immediate field action "
+        "+ safe organic/cultural solution (no chemical dosages), then end with 1 short helpful follow-up question."
     )
 
 
@@ -282,7 +288,7 @@ def ask_crop_assistant(
     last_scan_summary: Optional[str] = None,
 ) -> Dict[str, object]:
     prompt = _build_chat_prompt(user_question, selected_crop, chat_history, language_hint, lang, last_scan_summary)
-    text, model_used, err = _generate_with_fallback_models(prompt, temperature=0.3, max_output_tokens=450)
+    text, model_used, err = _generate_with_fallback_models(prompt, temperature=0.3, max_output_tokens=500)
     if text:
         return {"text": text, "source": f"Gemini AI ({model_used})", "fallback": False, "error": None}
 
@@ -304,27 +310,29 @@ def stream_crop_assistant(
 ) -> Tuple[Generator[str, None, None], Dict[str, object]]:
     """
     Return (text_chunk_generator, meta_dict) for live Streamlit `st.write_stream`.
-    Falls back cleanly to offline solution if API key is missing or streaming errors.
+    Falls back cleanly to offline solution if server key is unavailable or streaming errors.
     """
-    meta: Dict[str, object] = {"source": "Offline Crop Assistant", "fallback": True, "error": None}
-    api_key = _get_api_key()
-    if not api_key:
+    meta: Dict[str, object] = {
+        "source": "Offline Crop Assistant" if lang == "en" else "ऑफलाइन कृषि सहायक",
+        "fallback": True,
+        "error": None,
+    }
+    if importlib.util.find_spec("google.genai") is None:
+        meta["error"] = "The `google-genai` package is not installed."
         offline_txt = offline_chat_fallback(user_question, selected_crop, lang=lang)
-        meta["source"] = "Offline Crop Assistant" if lang == "en" else "ऑफलाइन कृषि सहायक"
+        return (x for x in [offline_txt]), meta
+
+    client, api_key = _get_client_and_key()
+    if not api_key or client is None:
+        meta["error"] = "Server Gemini API key is not configured."
+        offline_txt = offline_chat_fallback(user_question, selected_crop, lang=lang)
         return (x for x in [offline_txt]), meta
 
     prompt = _build_chat_prompt(user_question, selected_crop, chat_history, language_hint, lang, last_scan_summary)
-    cfg_fast = _build_fast_config(temperature=0.3, max_output_tokens=450, use_thinking_zero=True)
-    cfg_plain = _build_fast_config(temperature=0.3, max_output_tokens=450, use_thinking_zero=False)
+    cfg_fast = _build_fast_config(temperature=0.3, max_output_tokens=500, use_thinking_zero=True)
+    cfg_plain = _build_fast_config(temperature=0.3, max_output_tokens=500, use_thinking_zero=False)
 
     def _gen() -> Generator[str, None, None]:
-        try:
-            client = _get_cached_genai_client(api_key)
-        except ImportError as exc:
-            meta["error"] = f"google-genai import error: {exc}"
-            yield offline_chat_fallback(user_question, selected_crop, lang=lang)
-            return
-
         last_err = None
         for model_name in GEMINI_MODEL_CANDIDATES:
             for cfg in (cfg_fast, cfg_plain):
@@ -346,7 +354,7 @@ def stream_crop_assistant(
                         return
                     break
                 except Exception as exc:
-                    last_err = str(exc)
+                    last_err = _sanitize_error(str(exc), api_key)
                     if emitted:
                         return
                     if cfg is cfg_fast and ("thinking" in last_err.lower() or "400" in last_err):
@@ -366,43 +374,41 @@ def ask_crop_assistant_with_audio(
     selected_crop: str,
     language_hint: str = "English",
     lang: str = "en",
+    chat_history: Optional[List[Dict[str, str]]] = None,
 ) -> Dict[str, object]:
-    api_key = _get_api_key()
-    if not api_key:
-        msg = (
-            "ऑडियो सुनकर उत्तर देने के लिए साइडबार में अपनी `GEMINI_API_KEY` डालें या `.env` में सेव करें। अभी आप नीचे अपना सवाल लिखकर भी समाधान पा सकते हैं।"
-            if lang == "hi" else
-            "Audio transcription requires a Gemini API key (paste it in the sidebar System Diagnostics panel or save in `.env`). You can still type a question below."
-        )
+    if not _get_api_key():
         return {
-            "text": msg,
-            "source": "Voice Input Requires API Key",
+            "text": offline_chat_fallback(selected_crop, selected_crop, lang=lang),
+            "source": "Offline Crop Assistant" if lang == "en" else "ऑफलाइन कृषि सहायक",
             "fallback": True,
-            "error": "Gemini API key not configured.",
+            "error": "Server Gemini API key is not configured.",
         }
 
     try:
         from google.genai import types
 
         target_lang = "Hindi (Devanagari script)" if lang == "hi" else language_hint
+        prior = (chat_history or [])[-4:]
+        hist_txt = "\n".join(f"{m['role'].capitalize()}: {m['content']}" for m in prior)
         audio_part = types.Part.from_bytes(data=audio_bytes, mime_type=mime_type)
         prompt = (
-            f"Crop: '{selected_crop}'. Respond ONLY in {target_lang}. "
+            f"Crop: '{selected_crop}'. Respond ONLY in {target_lang}.\n"
+            f"Recent context:\n{hist_txt}\n\n"
             "Briefly write what the farmer asked, then give 4 concise bullet solutions without chemical dosages."
         )
-        text, model_used, err = _generate_with_fallback_models([prompt, audio_part], temperature=0.25, max_output_tokens=450)
+        text, model_used, err = _generate_with_fallback_models([prompt, audio_part], temperature=0.25, max_output_tokens=480)
         if text:
             return {"text": text, "source": f"Gemini Voice AI ({model_used})", "fallback": False, "error": None}
         return {
             "text": offline_chat_fallback(selected_crop, selected_crop, lang=lang),
-            "source": "Offline Crop Assistant",
+            "source": "Offline Crop Assistant" if lang == "en" else "ऑफलाइन कृषि सहायक",
             "fallback": True,
             "error": err,
         }
     except Exception as exc:
         return {
             "text": offline_chat_fallback(selected_crop, selected_crop, lang=lang),
-            "source": "Offline Crop Assistant",
+            "source": "Offline Crop Assistant" if lang == "en" else "ऑफलाइन कृषि सहायक",
             "fallback": True,
-            "error": str(exc),
+            "error": _sanitize_error(str(exc), _get_api_key()),
         }
