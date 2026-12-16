@@ -158,7 +158,7 @@ def synthesize_offline_wav(text: str, rate: int = 165) -> Tuple[Optional[bytes],
                 pass
 
 
-def render_browser_tts_button(text: str, widget_id: str, lang: str = "en-IN", theme: str = "dark"):
+def render_browser_tts_button(text: str, widget_id: str, lang: str = "en-IN", theme: str = "light"):
     """Render a colorful animated Browser Web Speech API Play / Stop control."""
     speech_text = clean_text_for_speech(text)
     if not speech_text:
@@ -175,7 +175,20 @@ def render_browser_tts_button(text: str, widget_id: str, lang: str = "en-IN", th
     stop_bd = "#34D399" if is_dark else "#A7F3D0"
     status_fg = "#A7F3D0" if is_dark else "#1B5E20"
 
-    component_html = f"""
+    component_html = f"""<!doctype html>
+    <html>
+    <head>
+      <meta charset="utf-8" />
+      <style>
+        html, body {{
+          margin: 0;
+          padding: 0;
+          background: transparent !important;
+          overflow: hidden;
+        }}
+      </style>
+    </head>
+    <body>
     <div style="display:flex;align-items:center;gap:8px;font-family:Inter,sans-serif;padding:2px 0;background:transparent;">
       <button id="play_{safe_id}" type="button"
         style="background:linear-gradient(135deg,#059669,#10B981);color:#fff;border:none;border-radius:10px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(16,185,129,0.28);transition:transform 0.15s ease;">
@@ -224,8 +237,6 @@ def render_browser_tts_button(text: str, widget_id: str, lang: str = "en-IN", th
         }});
       }})();
     </script>
-    """
-    if hasattr(st, "iframe"):
-        st.iframe(component_html, height=46)
-    else:
-        components.html(component_html, height=46)
+    </body>
+    </html>"""
+    components.html(component_html, height=48)

@@ -8,7 +8,7 @@ from typing import List, Tuple
 import streamlit as st
 
 
-def _build_theme_css(theme: str = "dark") -> str:
+def _build_theme_css(theme: str = "light") -> str:
     is_dark = theme == "dark"
     if is_dark:
         vars_block = """
@@ -338,6 +338,25 @@ audio {{
     border: 1px solid var(--fs-border) !important;
     border-radius: 14px !important;
     color: var(--fs-text) !important;
+}}
+
+[data-testid="stCameraInput"] video {{
+    border-radius: 12px !important;
+    width: 100% !important;
+    background: #0F1F14 !important;
+}}
+
+[data-testid="stCameraInput"] button {{
+    background: var(--fs-btn-bg) !important;
+    color: var(--fs-btn-text) !important;
+    border: 1px solid var(--fs-border-strong) !important;
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+}}
+
+iframe {{
+    background: transparent !important;
+    border: 0 !important;
 }}
 
 [data-testid="stRadio"] > div {{
@@ -760,7 +779,7 @@ section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {{
 """
 
 
-def inject_theme(theme: str = "dark"):
+def inject_theme(theme: str = "light"):
     st.markdown(_build_theme_css(theme), unsafe_allow_html=True)
 
 
@@ -904,7 +923,7 @@ def render_result_verification_banner(result_kind: str, advisory_source: str = "
     st.markdown(markup, unsafe_allow_html=True)
 
 
-def render_svg_confidence_gauge(confidence: float, is_demo: bool = False, lang: str = "en", theme: str = "dark"):
+def render_svg_confidence_gauge(confidence: float, is_demo: bool = False, lang: str = "en", theme: str = "light"):
     pct = max(0.0, min(1.0, confidence)) * 100.0
     radius = 44
     circumference = 2 * 3.14159265 * radius

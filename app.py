@@ -77,7 +77,7 @@ DEFAULT_STATE = {
     "active_page": "Farmer Dashboard",
     "selected_crop": "Rice",
     "voice_lang": "English (en-IN)",
-    "theme": "dark",
+    "theme": "light",
     "chat_history": [],
     "last_analysis": None,
     "scan_history": [],
@@ -593,14 +593,16 @@ def render_leaf_check():
 
             uploaded_file = None
             if input_mode == "Upload Image File":
-                uploaded_file = st.file_uploader(t("upload_label", lang_short), type=["jpg", "jpeg", "png"])
+                uploaded_file = st.file_uploader(t("upload_label", lang_short), type=["jpg", "jpeg", "png"], key="leaf_file_uploader")
             else:
-                uploaded_file = st.camera_input(t("cam_label", lang_short))
+                uploaded_file = st.camera_input(t("cam_label", lang_short), key="leaf_camera_input")
+                st.caption(t("cam_help", lang_short))
 
             uploaded_image = None
             if uploaded_file is not None:
                 try:
-                    uploaded_image = ImageOps.exif_transpose(Image.open(uploaded_file))
+                    uploaded_file.seek(0)
+                    uploaded_image = ImageOps.exif_transpose(Image.open(uploaded_file)).convert("RGB")
                     st.image(
                         uploaded_image,
                         caption=f"{t('preview_lbl', lang_short)} • {uploaded_image.size[0]}×{uploaded_image.size[1]} px",

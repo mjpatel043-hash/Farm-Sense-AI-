@@ -213,12 +213,13 @@ def explain_leaf_prediction(
         conf_pct = f"{confidence * 100:.1f}%" if confidence is not None else "Unknown"
         prompt = (
             f"Crop: {selected_crop} | Predicted class: '{raw_label}' ({conf_pct}).\n"
-            f"Respond ONLY in {lang_label}. Keep it concise (max 6 short bullets):\n"
-            "1. What this looks like.\n"
-            "2. Immediate Action Solution (water, nitrogen/urea, hygiene).\n"
-            "3. Safe organic/nutrient care & KVK reminder (no chemical dosages)."
+            f"Respond ONLY in {lang_label} using well-structured Markdown headings and short bullet points:\n"
+            "1. **Summary & Leaf Symptoms:** What this looks like on the leaf.\n"
+            "2. **Immediate Action Solution:** 2-3 practical steps (water, nitrogen/urea balance, sanitation).\n"
+            "3. **Live Field Example:** Give 1 concrete real-world farmer scenario showing how to inspect and apply the step in the field.\n"
+            "4. **Safe Organic Care & KVK Check:** Safe IPM/organic steps + KVK reminder (no chemical dosages)."
         )
-        text, model_used, err = _generate_with_fallback_models(prompt, temperature=0.2, max_output_tokens=420)
+        text, model_used, err = _generate_with_fallback_models(prompt, temperature=0.25, max_output_tokens=580)
         if text:
             return {"text": text, "source": f"Gemini AI ({model_used})", "fallback": False, "error": None}
 
@@ -284,8 +285,12 @@ def _build_chat_prompt(
         f"Crop: {selected_crop} | Language: {target_lang}{scan_block}\n"
         f"Conversation History:\n{history_text}\n\n"
         f"Current Farmer Question: {user_question}\n\n"
-        "Answer continuously based on the conversation history in 4-5 short bullets: immediate field action "
-        "+ safe organic/cultural solution (no chemical dosages), then end with 1 short helpful follow-up question."
+        "Answer continuously based on the conversation history with a clean, well-structured layout:\n"
+        "1. **Quick Summary:** 1-2 clear sentences directly answering the question.\n"
+        "2. **Immediate Field Actions:** 2-3 short, practical bullet points.\n"
+        "3. **Safe Organic / IPM Solution:** 2-3 short safe steps (no chemical dosages).\n"
+        "4. **Live Field Example:** 1 concrete real-world farmer example showing how to spot or apply this in the field.\n"
+        "5. **Next Step:** End with 1 short helpful follow-up question."
     )
 
 
@@ -298,7 +303,7 @@ def ask_crop_assistant(
     last_scan_summary: Optional[str] = None,
 ) -> Dict[str, object]:
     prompt = _build_chat_prompt(user_question, selected_crop, chat_history, language_hint, lang, last_scan_summary)
-    text, model_used, err = _generate_with_fallback_models(prompt, temperature=0.3, max_output_tokens=500)
+    text, model_used, err = _generate_with_fallback_models(prompt, temperature=0.3, max_output_tokens=720)
     if text:
         return {"text": text, "source": f"Gemini AI ({model_used})", "fallback": False, "error": None}
 
@@ -339,8 +344,8 @@ def stream_crop_assistant(
         return (x for x in [offline_txt]), meta
 
     prompt = _build_chat_prompt(user_question, selected_crop, chat_history, language_hint, lang, last_scan_summary)
-    cfg_fast = _build_fast_config(temperature=0.3, max_output_tokens=500, use_thinking_zero=True)
-    cfg_plain = _build_fast_config(temperature=0.3, max_output_tokens=500, use_thinking_zero=False)
+    cfg_fast = _build_fast_config(temperature=0.3, max_output_tokens=720, use_thinking_zero=True)
+    cfg_plain = _build_fast_config(temperature=0.3, max_output_tokens=720, use_thinking_zero=False)
 
     def _gen() -> Generator[str, None, None]:
         last_err = None

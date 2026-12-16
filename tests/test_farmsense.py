@@ -108,9 +108,9 @@ class TestFarmSenseCore(unittest.TestCase):
         at.run()
         self.assertFalse(at.exception)
         self.assertEqual(len(at.sidebar.radio), 0)
-        self.assertEqual(at.session_state["theme"], "dark")
+        self.assertEqual(at.session_state["theme"], "light")
 
-        for expected_theme in ("dark", "light"):
+        for expected_theme in ("light", "dark"):
             if at.session_state["theme"] != expected_theme:
                 toggle = [b for b in at.button if b.key == "top_theme_toggle"][0]
                 toggle.click().run()
