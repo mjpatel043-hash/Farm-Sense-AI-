@@ -9,6 +9,7 @@ streaming responses, multimodal leaf screening, spoken audio Q&A, and safe error
 import hashlib
 import importlib.util
 import os
+import time
 from typing import Dict, Generator, List, Optional, Tuple
 from PIL import Image
 import streamlit as st
@@ -114,6 +115,11 @@ def _build_fast_config(temperature: float, max_output_tokens: int = 500, use_thi
     )
 
 
+def _is_transient_error(err_msg: str) -> bool:
+    low = err_msg.lower()
+    return any(tok in low for tok in ("429", "503", "504", "timeout", "temporarily", "unavailable", "rate"))
+
+
 def _generate_with_fallback_models(
     contents,
     temperature: float = 0.25,
@@ -132,19 +138,23 @@ def _generate_with_fallback_models(
 
     for model_name in GEMINI_MODEL_CANDIDATES:
         for cfg in (cfg_fast, cfg_plain):
-            try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=contents,
-                    config=cfg,
-                )
-                if response and getattr(response, "text", None):
-                    return response.text.strip(), model_name, None
-                break
-            except Exception as exc:
-                last_error = _sanitize_error(str(exc), api_key)
-                if cfg is cfg_fast and ("thinking" in last_error.lower() or "400" in last_error):
-                    continue
+            for attempt in range(2):
+                try:
+                    response = client.models.generate_content(
+                        model=model_name,
+                        contents=contents,
+                        config=cfg,
+                    )
+                    if response and getattr(response, "text", None):
+                        return response.text.strip(), model_name, None
+                    break
+                except Exception as exc:
+                    last_error = _sanitize_error(str(exc), api_key)
+                    if attempt == 0 and _is_transient_error(last_error):
+                        time.sleep(0.6)
+                        continue
+                    break
+            if not ("thinking" in last_error.lower() or "400" in last_error):
                 break
 
     return None, None, f"Gemini service temporarily unavailable ({last_error})."
@@ -336,29 +346,33 @@ def stream_crop_assistant(
         last_err = None
         for model_name in GEMINI_MODEL_CANDIDATES:
             for cfg in (cfg_fast, cfg_plain):
-                emitted = False
-                try:
-                    for chunk in client.models.generate_content_stream(
-                        model=model_name,
-                        contents=prompt,
-                        config=cfg,
-                    ):
-                        txt = getattr(chunk, "text", None)
-                        if txt:
-                            emitted = True
-                            yield txt
-                    if emitted:
-                        meta["source"] = f"Gemini AI ({model_name})"
-                        meta["fallback"] = False
-                        meta["error"] = None
-                        return
-                    break
-                except Exception as exc:
-                    last_err = _sanitize_error(str(exc), api_key)
-                    if emitted:
-                        return
-                    if cfg is cfg_fast and ("thinking" in last_err.lower() or "400" in last_err):
-                        continue
+                for attempt in range(2):
+                    emitted = False
+                    try:
+                        for chunk in client.models.generate_content_stream(
+                            model=model_name,
+                            contents=prompt,
+                            config=cfg,
+                        ):
+                            txt = getattr(chunk, "text", None)
+                            if txt:
+                                emitted = True
+                                yield txt
+                        if emitted:
+                            meta["source"] = f"Gemini AI ({model_name})"
+                            meta["fallback"] = False
+                            meta["error"] = None
+                            return
+                        break
+                    except Exception as exc:
+                        last_err = _sanitize_error(str(exc), api_key)
+                        if emitted:
+                            return
+                        if attempt == 0 and _is_transient_error(last_err):
+                            time.sleep(0.6)
+                            continue
+                        break
+                if not ("thinking" in (last_err or "").lower() or "400" in (last_err or "")):
                     break
 
         meta["error"] = last_err or "Gemini returned an empty stream."

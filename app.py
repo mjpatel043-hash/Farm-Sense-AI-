@@ -7,7 +7,7 @@ MD5-keyed bounded audio cache, native containers, and decluttered Crop Disease G
 from datetime import datetime
 import hashlib
 import html
-from PIL import Image
+from PIL import Image, ImageOps
 import streamlit as st
 
 from config import (
@@ -89,6 +89,42 @@ DEFAULT_STATE = {
 for k, v in DEFAULT_STATE.items():
     if k not in st.session_state:
         st.session_state[k] = v
+
+# Restore persisted preferences from URL query parameters across browser refreshes
+_VALID_PAGES = {p[0] for p in PAGES}
+if "prefs_initialized" not in st.session_state:
+    st.session_state.prefs_initialized = True
+    qp = st.query_params
+    qp_theme = qp.get("theme")
+    if qp_theme in ("dark", "light"):
+        st.session_state.theme = qp_theme
+    qp_lang = qp.get("lang")
+    if qp_lang == "hi":
+        st.session_state.voice_lang = "हिन्दी / Hindi (hi-IN)"
+    elif qp_lang == "en":
+        st.session_state.voice_lang = "English (en-IN)"
+    qp_page = qp.get("page")
+    if qp_page in _VALID_PAGES:
+        st.session_state.active_page = qp_page
+    qp_crop = qp.get("crop")
+    if qp_crop in SUPPORTED_CROPS:
+        st.session_state.selected_crop = qp_crop
+
+
+def _sync_query_params():
+    """Persist theme, language, active page, and crop in URL query params across F5 refresh."""
+    st.query_params["theme"] = st.session_state.theme
+    st.query_params["lang"] = "hi" if "Hindi" in st.session_state.voice_lang or "हिन्दी" in st.session_state.voice_lang else "en"
+    st.query_params["page"] = st.session_state.active_page
+    st.query_params["crop"] = st.session_state.selected_crop
+
+
+def _append_scan_history(entry: dict, max_items: int = 30):
+    history = st.session_state.scan_history
+    if len(history) >= max_items:
+        history.pop(0)
+    history.append(entry)
+
 
 inject_theme(st.session_state.theme)
 
@@ -324,11 +360,13 @@ with top_l:
 with top_lang:
     if st.button(t("lang_toggle", lang_short), key="top_lang_toggle", use_container_width=True):
         st.session_state.voice_lang = "English (en-IN)" if is_hi else "हिन्दी / Hindi (hi-IN)"
+        _sync_query_params()
         st.rerun()
 with top_theme:
     theme_btn_lbl = t("theme_to_light", lang_short) if cur_theme == "dark" else t("theme_to_dark", lang_short)
     if st.button(theme_btn_lbl, key="top_theme_toggle", use_container_width=True):
         st.session_state.theme = "light" if cur_theme == "dark" else "dark"
+        _sync_query_params()
         st.rerun()
 
 # Spacious 5-column primary navigation bar
@@ -344,6 +382,7 @@ for idx, (page_id, icon, i18n_key) in enumerate(PAGES):
         ):
             if not is_active:
                 st.session_state.active_page = page_id
+                _sync_query_params()
                 st.rerun()
 
 st.write("")
@@ -358,13 +397,16 @@ def render_dashboard():
 
     crop_col, info_col = st.columns([1.2, 2.2], gap="medium")
     with crop_col:
-        st.session_state.selected_crop = st.selectbox(
+        chosen_dash_crop = st.selectbox(
             f"🌾 {t('crop_label', lang_short)}",
             SUPPORTED_CROPS,
             format_func=lambda c: f"{CROP_GUIDES[c]['emoji']} {CROP_GUIDES[c]['name_hi']} ({c})" if is_hi else f"{CROP_GUIDES[c]['emoji']} {c}",
             index=SUPPORTED_CROPS.index(st.session_state.selected_crop),
             key="dash_crop_sel",
         )
+        if chosen_dash_crop != st.session_state.selected_crop:
+            st.session_state.selected_crop = chosen_dash_crop
+            _sync_query_params()
 
     crop = st.session_state.selected_crop
     guide = CROP_GUIDES[crop]
@@ -399,16 +441,19 @@ def render_dashboard():
         render_action_header_tile(t("cta_scan_title", lang_short), t("cta_scan_sub", lang_short), "🔬", "grad-sky")
         if st.button(t("cta_scan_btn", lang_short), use_container_width=True, type="primary"):
             st.session_state.active_page = "Leaf Disease Check"
+            _sync_query_params()
             st.rerun()
     with q2:
         render_action_header_tile(t("cta_chat_title", lang_short), t("cta_chat_sub", lang_short), "🎙️", "grad-violet")
         if st.button(t("cta_chat_btn", lang_short), use_container_width=True):
             st.session_state.active_page = "Crop Assistant & Voice"
+            _sync_query_params()
             st.rerun()
     with q3:
         render_action_header_tile(t("cta_guide_title", lang_short), t("cta_guide_sub", lang_short), "📖", "grad-amber")
         if st.button(t("cta_guide_btn", lang_short), use_container_width=True):
             st.session_state.active_page = "Crop Disease Guide"
+            _sync_query_params()
             st.rerun()
 
     st.write("")
@@ -555,7 +600,7 @@ def render_leaf_check():
             uploaded_image = None
             if uploaded_file is not None:
                 try:
-                    uploaded_image = Image.open(uploaded_file)
+                    uploaded_image = ImageOps.exif_transpose(Image.open(uploaded_file))
                     st.image(
                         uploaded_image,
                         caption=f"{t('preview_lbl', lang_short)} • {uploaded_image.size[0]}×{uploaded_image.size[1]} px",
@@ -610,7 +655,7 @@ def render_leaf_check():
                     "crop_supported_by_vit": vit_result.crop_supported_by_vit,
                     "is_demo": False,
                 }
-                st.session_state.scan_history.append(
+                _append_scan_history(
                     {
                         "time": datetime.now().strftime("%H:%M:%S"),
                         "crop": crop,
@@ -641,7 +686,7 @@ def render_leaf_check():
                 "crop_supported_by_vit": False,
                 "is_demo": True,
             }
-            st.session_state.scan_history.append(
+            _append_scan_history(
                 {
                     "time": datetime.now().strftime("%H:%M:%S"),
                     "crop": crop,
@@ -825,7 +870,7 @@ def render_crop_assistant():
             st.markdown(msg["content"])
             if msg["role"] == "assistant":
                 if msg.get("error"):
-                    st.caption(f"⚠️ Gemini fallback notice: {msg['error']}")
+                    st.caption(f"⚠️ {t('fallback_notice', lang_short)}: {msg['error']}")
                 if msg.get("source"):
                     st.caption(f"{t('source_lbl', lang_short)}: {msg['source']}")
                 if idx == len(st.session_state.chat_history) - 1:
@@ -904,7 +949,8 @@ def render_crop_guide():
             signs = item.get("visual_signs_hi", item["visual_signs"]) if is_hi else item["visual_signs"]
             steps = item.get("solution_hi", item["preventive_steps"]) if is_hi else item["preventive_steps"]
             look_txt = item.get("look_alike_hi", item.get("look_alike", "")) if is_hi else item.get("look_alike", "")
-            with st.expander(f"{item['emoji']} {item['crop']} — {title}", expanded=(idx < 2)):
+            crop_disp = CROP_GUIDES[item["crop"]]["name_hi"] if is_hi else item["crop"]
+            with st.expander(f"{item['emoji']} {crop_disp} — {title}", expanded=(idx < 2)):
                 st.markdown(f"**{t('signs_lbl', lang_short)}** {signs}")
                 st.markdown(f"**{t('lookalike_lbl', lang_short)}** {look_txt}")
                 st.markdown(f"**{t('safe_sol_lbl', lang_short)}**")

@@ -331,10 +331,17 @@ ul[role="listbox"],
 }}
 
 [data-testid="stAudioInput"] > div,
-[data-testid="stCameraInput"] > div {{
+[data-testid="stCameraInput"] > div,
+[data-testid="stAudio"],
+audio {{
     background-color: var(--fs-surface-alt) !important;
     border: 1px solid var(--fs-border) !important;
     border-radius: 14px !important;
+    color: var(--fs-text) !important;
+}}
+
+[data-testid="stRadio"] > div {{
+    color: var(--fs-text) !important;
 }}
 
 table, th, td, [data-testid="stTable"] {{
@@ -585,6 +592,14 @@ section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {{
 .fs-hero h1 {{ margin: 0 0 0.5rem 0; font-size: 2.05rem; font-weight: 800; line-height: 1.18; color: #FFFFFF !important; }}
 .fs-hero p {{ margin: 0; font-size: 1rem; line-height: 1.56; color: rgba(236, 253, 245, 0.92); }}
 .fs-hero-art {{ position: relative; z-index: 1; flex-shrink: 0; animation: floatSlow 4.5s ease-in-out infinite; }}
+
+@media (max-width: 1024px) {{
+    .stButton > button, div[data-testid="stPopover"] > button {{
+        white-space: normal !important;
+        line-height: 1.25 !important;
+        min-height: 2.5rem !important;
+    }}
+}}
 
 @media (max-width: 820px) {{
     .fs-hero {{ flex-direction: column; align-items: flex-start; padding: 1.4rem; }}

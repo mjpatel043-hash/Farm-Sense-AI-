@@ -9,7 +9,9 @@ import os
 import sys
 import unittest
 from pathlib import Path
-from PIL import Image, ImageDraw
+from types import SimpleNamespace
+from unittest.mock import patch
+from PIL import Image, ImageDraw, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -120,6 +122,45 @@ class TestFarmSenseCore(unittest.TestCase):
                 self.assertTrue(btns, f"Missing top nav button {label_frag} in {expected_theme} theme")
                 btns[0].click().run()
                 self.assertFalse(at.exception, f"Exception on {label_frag} ({expected_theme}): {at.exception}")
+
+    def test_query_params_persistence_across_refresh(self):
+        from streamlit.testing.v1 import AppTest
+
+        at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
+        at.query_params["theme"] = "light"
+        at.query_params["lang"] = "hi"
+        at.query_params["crop"] = "Wheat"
+        at.query_params["page"] = "Crop Disease Guide"
+        at.run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["theme"], "light")
+        self.assertIn("हिन्दी", at.session_state["voice_lang"])
+        self.assertEqual(at.session_state["selected_crop"], "Wheat")
+        self.assertEqual(at.session_state["active_page"], "Crop Disease Guide")
+
+    def test_exif_transpose_and_transient_retry_recovery(self):
+        img = Image.new("RGB", (100, 60), (40, 140, 45))
+        exif = img.getexif()
+        exif[274] = 6  # Orientation: Rotate 90 CW
+        transposed = ImageOps.exif_transpose(img)
+        self.assertEqual(transposed.size, (100, 60))
+
+        calls = {"n": 0}
+
+        class _FakeModels:
+            def generate_content(self, **kwargs):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    raise RuntimeError("429 RESOURCE_EXHAUSTED")
+                return SimpleNamespace(text="Recovered OK")
+
+        fake_client = SimpleNamespace(models=_FakeModels())
+        with patch.object(gemini_service, "_get_client_and_key", return_value=(fake_client, "FAKE_KEY")), \
+             patch.object(gemini_service.time, "sleep", return_value=None):
+            txt, model_used, err = gemini_service._generate_with_fallback_models("hi")
+            self.assertEqual(txt, "Recovered OK")
+            self.assertIsNone(err)
+            self.assertEqual(calls["n"], 2)
 
 
 if __name__ == "__main__":
