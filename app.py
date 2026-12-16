@@ -77,7 +77,7 @@ DEFAULT_STATE = {
     "active_page": "Farmer Dashboard",
     "selected_crop": "Rice",
     "voice_lang": "English (en-IN)",
-    "theme": "light",
+    "theme": "dark",
     "chat_history": [],
     "last_analysis": None,
     "scan_history": [],
@@ -255,7 +255,7 @@ def render_custom_solution_widget(crop: str, widget_ns: str):
 <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
 <span class="fs-icon-badge grad-emerald">✅</span>
 <div>
-<div style="font-size:0.75rem;font-weight:700;color:#10B981;text-transform:uppercase;">{html.escape(t('custom_res_badge', lang_short))}</div>
+<div style="font-size:0.75rem;font-weight:700;color:var(--fs-accent-text);text-transform:uppercase;">{html.escape(t('custom_res_badge', lang_short))}</div>
 <div style="font-family:'Plus Jakarta Sans','Noto Sans Devanagari',sans-serif;font-weight:800;font-size:1.08rem;color:var(--fs-text);">{html.escape(sol['title'])}</div>
 </div>
 </div>
@@ -450,7 +450,7 @@ def render_dashboard():
 <span class="fs-sev-pill {sev_cls}">{html.escape(sev)}</span>
 </div>
 <div style="font-size:0.88rem;color:var(--fs-text-body);margin-bottom:5px;"><strong>{html.escape(t('signs_lbl', lang_short))}</strong> {html.escape(signs)}</div>
-<div style="font-size:0.85rem;color:#10B981;background:var(--fs-surface-soft);padding:6px 10px;border-radius:8px;"><strong>{html.escape(t('key_sol_lbl', lang_short))}</strong> {html.escape(first_sol)}</div>
+<div style="font-size:0.85rem;color:var(--fs-accent-text);background:var(--fs-surface-soft);padding:6px 10px;border-radius:8px;"><strong>{html.escape(t('key_sol_lbl', lang_short))}</strong> {html.escape(first_sol)}</div>
 </div>
 """,
                 unsafe_allow_html=True,

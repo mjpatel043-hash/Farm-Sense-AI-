@@ -73,19 +73,28 @@ class TestFarmSenseCore(unittest.TestCase):
         self.assertNotIn("**", cleaned)
         self.assertNotIn("https://", cleaned)
 
-    def test_streamlit_apptest_pages(self):
+    def test_streamlit_apptest_pages_light_and_dark(self):
         from streamlit.testing.v1 import AppTest
 
         at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
         at.run()
         self.assertFalse(at.exception)
         self.assertEqual(len(at.sidebar.radio), 0)
+        self.assertEqual(at.session_state["theme"], "dark")
 
-        for label_frag in ("Leaf Disease Check", "Crop Assistant & Voice", "Crop Disease Guide", "About & Architecture"):
-            btns = [b for b in at.button if label_frag in b.label]
-            self.assertTrue(btns, f"Missing top nav button {label_frag}")
-            btns[0].click().run()
-            self.assertFalse(at.exception, f"Exception on {label_frag}: {at.exception}")
+        # Verify all 5 pages in Dark mode, then toggle to Light mode and verify all 5 pages
+        for expected_theme in ("dark", "light"):
+            if at.session_state["theme"] != expected_theme:
+                toggle = [b for b in at.button if b.key == "top_theme_toggle"][0]
+                toggle.click().run()
+                self.assertFalse(at.exception)
+                self.assertEqual(at.session_state["theme"], expected_theme)
+
+            for label_frag in ("Farmer Dashboard", "Leaf Disease Check", "Crop Assistant & Voice", "Crop Disease Guide", "About & Architecture"):
+                btns = [b for b in at.button if label_frag in b.label]
+                self.assertTrue(btns, f"Missing top nav button {label_frag} in {expected_theme} theme")
+                btns[0].click().run()
+                self.assertFalse(at.exception, f"Exception on {label_frag} ({expected_theme}): {at.exception}")
 
 
 if __name__ == "__main__":

@@ -8,11 +8,12 @@ from typing import List, Tuple
 import streamlit as st
 
 
-def _build_theme_css(theme: str = "light") -> str:
+def _build_theme_css(theme: str = "dark") -> str:
     is_dark = theme == "dark"
     if is_dark:
         vars_block = """
 :root {
+    color-scheme: dark;
     --fs-bg: #08120C;
     --fs-bg-grad:
         radial-gradient(950px 450px at 5% -6%, rgba(16, 185, 129, 0.16), transparent 60%),
@@ -22,14 +23,16 @@ def _build_theme_css(theme: str = "light") -> str:
     --fs-surface: #0F1E15;
     --fs-surface-alt: #14281C;
     --fs-surface-soft: #12291B;
-    --fs-header-bg: rgba(8, 18, 12, 0.85);
+    --fs-header-bg: rgba(8, 18, 12, 0.88);
     --fs-sidebar-bg: linear-gradient(180deg, #0B1911 0%, #0E2216 100%);
-    --fs-border: rgba(167, 243, 208, 0.14);
-    --fs-border-strong: rgba(52, 211, 153, 0.36);
+    --fs-border: rgba(167, 243, 208, 0.16);
+    --fs-border-strong: rgba(52, 211, 153, 0.38);
     --fs-text: #ECFDF5;
     --fs-text-body: #D1FAE5;
     --fs-text-muted: #9CA3AF;
     --fs-heading-accent: #6EE7B7;
+    --fs-accent: #10B981;
+    --fs-accent-text: #6EE7B7;
     --fs-btn-bg: linear-gradient(135deg, #13281C 0%, #163322 100%);
     --fs-btn-text: #ECFDF5;
     --fs-prob-track: #1C3827;
@@ -41,6 +44,36 @@ def _build_theme_css(theme: str = "light") -> str:
     --fs-sol-bg: linear-gradient(135deg, #0F2318 0%, #122D1E 100%);
     --fs-sol-border: #34D399;
     --fs-pill-bg: #13261B;
+    --fs-pill-green-bg: #064E3B;
+    --fs-pill-green-border: #34D399;
+    --fs-pill-green-text: #ECFDF5;
+    --fs-pill-blue-bg: #1E3A8A;
+    --fs-pill-blue-border: #60A5FA;
+    --fs-pill-blue-text: #EFF6FF;
+    --fs-pill-amber-bg: #78350F;
+    --fs-pill-amber-border: #FBBF24;
+    --fs-pill-amber-text: #FEF3C7;
+    --fs-pill-violet-bg: #4C1D95;
+    --fs-pill-violet-border: #A78BFA;
+    --fs-pill-violet-text: #F5F3FF;
+    --fs-verdict-real-bg: linear-gradient(90deg, #064E3B, #065F46);
+    --fs-verdict-real-border: #34D399;
+    --fs-verdict-real-text: #ECFDF5;
+    --fs-verdict-adv-bg: linear-gradient(90deg, #1E3A8A, #1D4ED8);
+    --fs-verdict-adv-border: #60A5FA;
+    --fs-verdict-adv-text: #EFF6FF;
+    --fs-verdict-demo-bg: linear-gradient(90deg, #78350F, #92400E);
+    --fs-verdict-demo-border: #FBBF24;
+    --fs-verdict-demo-text: #FEF3C7;
+    --fs-verdict-off-bg: #1E293B;
+    --fs-verdict-off-border: #64748B;
+    --fs-verdict-off-text: #F1F5F9;
+    --fs-sev-high-bg: #7F1D1D;
+    --fs-sev-high-border: #F87171;
+    --fs-sev-high-text: #FEE2E2;
+    --fs-sev-mod-bg: #78350F;
+    --fs-sev-mod-border: #FBBF24;
+    --fs-sev-mod-text: #FEF3C7;
     --fs-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
     --fs-shadow-md: 0 12px 30px rgba(0, 0, 0, 0.45);
     --fs-shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55);
@@ -49,6 +82,7 @@ def _build_theme_css(theme: str = "light") -> str:
     else:
         vars_block = """
 :root {
+    color-scheme: light;
     --fs-bg: #F4F8F5;
     --fs-bg-grad:
         radial-gradient(950px 450px at 5% -6%, rgba(16, 185, 129, 0.12), transparent 60%),
@@ -58,14 +92,16 @@ def _build_theme_css(theme: str = "light") -> str:
     --fs-surface: #FFFFFF;
     --fs-surface-alt: #F8FBF9;
     --fs-surface-soft: #ECFDF5;
-    --fs-header-bg: rgba(244, 248, 245, 0.82);
+    --fs-header-bg: rgba(244, 248, 245, 0.85);
     --fs-sidebar-bg: linear-gradient(180deg, #EFF7F0 0%, #E4F2E7 100%);
-    --fs-border: rgba(15, 53, 29, 0.11);
-    --fs-border-strong: rgba(16, 185, 129, 0.30);
+    --fs-border: rgba(15, 53, 29, 0.12);
+    --fs-border-strong: rgba(16, 185, 129, 0.32);
     --fs-text: #0F2417;
     --fs-text-body: #1D3525;
     --fs-text-muted: #4A6352;
     --fs-heading-accent: #0F351D;
+    --fs-accent: #10B981;
+    --fs-accent-text: #065F46;
     --fs-btn-bg: linear-gradient(135deg, #FFFFFF 0%, #F0FDF4 100%);
     --fs-btn-text: #0F2417;
     --fs-prob-track: #E7EFE8;
@@ -77,103 +113,40 @@ def _build_theme_css(theme: str = "light") -> str:
     --fs-sol-bg: linear-gradient(135deg, #FFFFFF 0%, #F0FDF4 100%);
     --fs-sol-border: #86EFAC;
     --fs-pill-bg: #FFFFFF;
+    --fs-pill-green-bg: #ECFDF5;
+    --fs-pill-green-border: #6EE7B7;
+    --fs-pill-green-text: #065F46;
+    --fs-pill-blue-bg: #EFF6FF;
+    --fs-pill-blue-border: #93C5FD;
+    --fs-pill-blue-text: #1E40AF;
+    --fs-pill-amber-bg: #FFFBEB;
+    --fs-pill-amber-border: #FCD34D;
+    --fs-pill-amber-text: #92400E;
+    --fs-pill-violet-bg: #F5F3FF;
+    --fs-pill-violet-border: #C4B5FD;
+    --fs-pill-violet-text: #5B21B6;
+    --fs-verdict-real-bg: linear-gradient(90deg, #ECFDF5, #F0FDF4);
+    --fs-verdict-real-border: #22C55E;
+    --fs-verdict-real-text: #065F46;
+    --fs-verdict-adv-bg: linear-gradient(90deg, #EFF6FF, #F5F9FF);
+    --fs-verdict-adv-border: #3B82F6;
+    --fs-verdict-adv-text: #1E3A8A;
+    --fs-verdict-demo-bg: linear-gradient(90deg, #FFFBEB, #FEF3C7);
+    --fs-verdict-demo-border: #F59E0B;
+    --fs-verdict-demo-text: #92400E;
+    --fs-verdict-off-bg: #F8FAFC;
+    --fs-verdict-off-border: #94A3B8;
+    --fs-verdict-off-text: #334155;
+    --fs-sev-high-bg: #FEE2E2;
+    --fs-sev-high-border: #FECACA;
+    --fs-sev-high-text: #991B1B;
+    --fs-sev-mod-bg: #FEF3C7;
+    --fs-sev-mod-border: #FDE68A;
+    --fs-sev-mod-text: #92400E;
     --fs-shadow-sm: 0 2px 10px rgba(10, 35, 18, 0.05);
     --fs-shadow-md: 0 12px 30px rgba(10, 35, 18, 0.08);
     --fs-shadow-lg: 0 20px 48px rgba(11, 43, 23, 0.18);
 }
-"""
-
-    dark_overrides = ""
-    if is_dark:
-        dark_overrides = """
-/* High-contrast Streamlit widget overrides for Dark Mode */
-.stApp, .stMarkdown, .stMarkdown p, .stMarkdown li, label, .stCaption, [data-testid="stCaptionContainer"] {
-    color: var(--fs-text) !important;
-}
-[data-testid="stCaptionContainer"], .stCaption {
-    color: var(--fs-text-muted) !important;
-}
-div[data-baseweb="select"] > div,
-div[data-baseweb="input"] > div,
-textarea, input {
-    background-color: var(--fs-surface-alt) !important;
-    color: var(--fs-text) !important;
-    border-color: var(--fs-border-strong) !important;
-}
-div[data-testid="stExpander"] {
-    background-color: var(--fs-surface) !important;
-    border-color: var(--fs-border) !important;
-    border-radius: 14px !important;
-}
-div[data-testid="stFileUploaderDropzone"] {
-    background-color: var(--fs-surface-alt) !important;
-    border-color: var(--fs-border-strong) !important;
-    color: var(--fs-text) !important;
-}
-div[data-testid="stChatMessage"] {
-    background-color: var(--fs-surface) !important;
-    border: 1px solid var(--fs-border) !important;
-    border-radius: 14px !important;
-}
-[data-testid="stPopoverBody"],
-div[data-baseweb="popover"],
-div[data-baseweb="menu"],
-ul[role="listbox"],
-[role="listbox"] li,
-[role="option"] {
-    background-color: var(--fs-surface-alt) !important;
-    color: var(--fs-text) !important;
-    border-color: var(--fs-border-strong) !important;
-}
-[role="option"]:hover {
-    background-color: var(--fs-surface-soft) !important;
-}
-[data-testid="stAlert"] {
-    background-color: var(--fs-surface-alt) !important;
-    color: var(--fs-text) !important;
-    border: 1px solid var(--fs-border-strong) !important;
-}
-[data-testid="stRadio"] label,
-[data-testid="stSelectbox"] label,
-[data-testid="stTextInput"] label,
-[data-testid="stAudioInput"],
-[data-testid="stCameraInput"] {
-    color: var(--fs-text) !important;
-}
-[data-testid="stAudioInput"] > div,
-[data-testid="stCameraInput"] > div {
-    background-color: var(--fs-surface-alt) !important;
-    border: 1px solid var(--fs-border) !important;
-    border-radius: 14px !important;
-}
-table, th, td {
-    color: var(--fs-text) !important;
-    background-color: var(--fs-surface) !important;
-    border-color: var(--fs-border) !important;
-}
-.fs-pill-green { background: #064E3B !important; border-color: #34D399 !important; color: #ECFDF5 !important; }
-.fs-pill-blue { background: #1E3A8A !important; border-color: #60A5FA !important; color: #EFF6FF !important; }
-.fs-pill-amber { background: #78350F !important; border-color: #FBBF24 !important; color: #FEF3C7 !important; }
-.fs-pill-violet { background: #4C1D95 !important; border-color: #A78BFA !important; color: #F5F3FF !important; }
-.fs-verdict-real { background: linear-gradient(90deg, #064E3B, #065F46) !important; border-color: #34D399 !important; color: #ECFDF5 !important; }
-.fs-verdict-advisory { background: linear-gradient(90deg, #1E3A8A, #1D4ED8) !important; border-color: #60A5FA !important; color: #EFF6FF !important; }
-.fs-verdict-demo { background: linear-gradient(90deg, #78350F, #92400E) !important; border-color: #FBBF24 !important; color: #FEF3C7 !important; }
-.fs-verdict-offline { background: #1E293B !important; border-color: #64748B !important; color: #F1F5F9 !important; }
-.fs-sev-high { background: #7F1D1D !important; color: #FEE2E2 !important; border-color: #F87171 !important; }
-.fs-sev-mod { background: #78350F !important; color: #FEF3C7 !important; border-color: #FBBF24 !important; }
-"""
-    else:
-        dark_overrides = """
-.fs-pill-green { background: #ECFDF5; border-color: #6EE7B7; color: #065F46; }
-.fs-pill-blue { background: #EFF6FF; border-color: #93C5FD; color: #1E40AF; }
-.fs-pill-amber { background: #FFFBEB; border-color: #FCD34D; color: #92400E; }
-.fs-pill-violet { background: #F5F3FF; border-color: #C4B5FD; color: #5B21B6; }
-.fs-verdict-real { background: linear-gradient(90deg, #ECFDF5, #F0FDF4); border-color: #22C55E; color: #065F46; }
-.fs-verdict-advisory { background: linear-gradient(90deg, #EFF6FF, #F5F9FF); border-color: #3B82F6; color: #1E3A8A; }
-.fs-verdict-demo { background: linear-gradient(90deg, #FFFBEB, #FEF3C7); border-color: #F59E0B; color: #92400E; }
-.fs-verdict-offline { background: #F8FAFC; border-color: #94A3B8; color: #334155; }
-.fs-sev-high { background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; }
-.fs-sev-mod { background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; }
 """
 
     return f"""
@@ -197,7 +170,108 @@ h1, h2, h3, h4, .fs-display {{
 
 code, pre, .fs-mono {{ font-family: 'JetBrains Mono', monospace !important; }}
 
-.stApp {{ background: var(--fs-bg-grad); }}
+.stApp {{
+    background: var(--fs-bg-grad) !important;
+    color: var(--fs-text) !important;
+}}
+
+/* Theme-aware native Streamlit widget overrides (works cleanly in both Light & Dark regardless of config.toml base) */
+.stApp, .stMarkdown, .stMarkdown p, .stMarkdown li, label,
+[data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] p {{
+    color: var(--fs-text) !important;
+}}
+
+[data-testid="stCaptionContainer"], .stCaption {{
+    color: var(--fs-text-muted) !important;
+}}
+
+div[data-baseweb="select"] > div,
+div[data-baseweb="input"] > div,
+textarea, input {{
+    background-color: var(--fs-surface-alt) !important;
+    color: var(--fs-text) !important;
+    border-color: var(--fs-border-strong) !important;
+}}
+
+div[data-baseweb="select"] span,
+div[data-baseweb="select"] svg,
+input::placeholder,
+textarea::placeholder {{
+    color: var(--fs-text-muted) !important;
+    fill: var(--fs-text-muted) !important;
+}}
+
+div[data-testid="stExpander"] {{
+    background-color: var(--fs-surface) !important;
+    border: 1px solid var(--fs-border) !important;
+    border-radius: 14px !important;
+}}
+
+div[data-testid="stExpander"] summary,
+div[data-testid="stExpander"] summary p {{
+    color: var(--fs-text) !important;
+}}
+
+div[data-testid="stFileUploaderDropzone"] {{
+    background-color: var(--fs-surface-alt) !important;
+    border: 1px dashed var(--fs-border-strong) !important;
+    color: var(--fs-text) !important;
+}}
+
+div[data-testid="stChatMessage"] {{
+    background-color: var(--fs-surface) !important;
+    border: 1px solid var(--fs-border) !important;
+    border-radius: 14px !important;
+    color: var(--fs-text) !important;
+}}
+
+[data-testid="stChatInput"] > div {{
+    background-color: var(--fs-surface) !important;
+    border: 1px solid var(--fs-border-strong) !important;
+}}
+
+[data-testid="stPopoverBody"],
+div[data-baseweb="popover"],
+div[data-baseweb="menu"],
+ul[role="listbox"],
+[role="listbox"] li,
+[role="option"] {{
+    background-color: var(--fs-surface-alt) !important;
+    color: var(--fs-text) !important;
+    border-color: var(--fs-border-strong) !important;
+}}
+
+[role="option"]:hover {{
+    background-color: var(--fs-surface-soft) !important;
+}}
+
+[data-testid="stAlert"] {{
+    background-color: var(--fs-surface-alt) !important;
+    color: var(--fs-text) !important;
+    border: 1px solid var(--fs-border-strong) !important;
+}}
+
+[data-testid="stRadio"] label,
+[data-testid="stRadio"] p,
+[data-testid="stSelectbox"] label,
+[data-testid="stTextInput"] label,
+[data-testid="stAudioInput"],
+[data-testid="stCameraInput"] {{
+    color: var(--fs-text) !important;
+}}
+
+[data-testid="stAudioInput"] > div,
+[data-testid="stCameraInput"] > div {{
+    background-color: var(--fs-surface-alt) !important;
+    border: 1px solid var(--fs-border) !important;
+    border-radius: 14px !important;
+}}
+
+table, th, td, [data-testid="stTable"] {{
+    color: var(--fs-text) !important;
+    background-color: var(--fs-surface) !important;
+    border-color: var(--fs-border) !important;
+}}
 
 .block-container {{
     padding-top: 1.3rem !important;
@@ -213,8 +287,12 @@ header[data-testid="stHeader"] {{
 }}
 
 section[data-testid="stSidebar"] {{
-    background: var(--fs-sidebar-bg);
+    background: var(--fs-sidebar-bg) !important;
     border-right: 1px solid var(--fs-border);
+}}
+
+section[data-testid="stSidebar"] * {{
+    color: var(--fs-text);
 }}
 
 /* Style native st.container(border=True) as elevated cards */
@@ -291,18 +369,22 @@ section[data-testid="stSidebar"] {{
     transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease !important;
 }}
 
+.stButton > button p, div[data-testid="stPopover"] > button p {{
+    color: inherit !important;
+}}
+
 .stButton > button::after {{
     content: "";
     position: absolute;
     top: 0; left: 0; width: 45%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
     transform: translateX(-130%) skewX(-20deg);
     pointer-events: none;
 }}
 
 .stButton > button:hover, div[data-testid="stPopover"] > button:hover {{
     transform: translateY(-2px) !important;
-    border-color: #10B981 !important;
+    border-color: var(--fs-accent) !important;
     box-shadow: 0 8px 20px rgba(16, 185, 129, 0.22) !important;
 }}
 
@@ -314,6 +396,10 @@ section[data-testid="stSidebar"] {{
     color: #FFFFFF !important;
     border: none !important;
     box-shadow: 0 8px 22px rgba(16, 185, 129, 0.32) !important;
+}}
+
+.stButton > button[kind="primary"] p {{
+    color: #FFFFFF !important;
 }}
 
 .stButton > button[kind="primary"]:hover {{
@@ -369,8 +455,13 @@ section[data-testid="stSidebar"] {{
     color: var(--fs-text);
 }}
 
+.fs-pill-green {{ background: var(--fs-pill-green-bg); border-color: var(--fs-pill-green-border); color: var(--fs-pill-green-text); }}
+.fs-pill-blue {{ background: var(--fs-pill-blue-bg); border-color: var(--fs-pill-blue-border); color: var(--fs-pill-blue-text); }}
+.fs-pill-amber {{ background: var(--fs-pill-amber-bg); border-color: var(--fs-pill-amber-border); color: var(--fs-pill-amber-text); }}
+.fs-pill-violet {{ background: var(--fs-pill-violet-bg); border-color: var(--fs-pill-violet-border); color: var(--fs-pill-violet-text); }}
+
 .fs-dot {{ width: 8px; height: 8px; border-radius: 50%; display: inline-block; }}
-.fs-dot-live {{ background: #10B981; animation: pulseDot 2s infinite ease-in-out; }}
+.fs-dot-live {{ background: var(--fs-accent); animation: pulseDot 2s infinite ease-in-out; }}
 .fs-dot-amber {{ background: #F59E0B; }}
 .fs-dot-blue {{ background: #3B82F6; }}
 
@@ -467,7 +558,7 @@ section[data-testid="stSidebar"] {{
     box-shadow: var(--fs-shadow-sm);
     margin-bottom: 0.85rem;
 }}
-.fs-card-accent {{ border-left: 4px solid #10B981; }}
+.fs-card-accent {{ border-left: 4px solid var(--fs-accent); }}
 .fs-card h4 {{ margin: 0 0 0.45rem 0; font-size: 1.04rem; font-weight: 700; color: var(--fs-heading-accent) !important; }}
 .fs-card p {{ margin: 0; color: var(--fs-text-body); font-size: 0.92rem; line-height: 1.55; }}
 
@@ -487,6 +578,10 @@ section[data-testid="stSidebar"] {{
     border: 1.5px solid transparent;
     display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
 }}
+.fs-verdict-real {{ background: var(--fs-verdict-real-bg); border-color: var(--fs-verdict-real-border); color: var(--fs-verdict-real-text); }}
+.fs-verdict-advisory {{ background: var(--fs-verdict-adv-bg); border-color: var(--fs-verdict-adv-border); color: var(--fs-verdict-adv-text); }}
+.fs-verdict-demo {{ background: var(--fs-verdict-demo-bg); border-color: var(--fs-verdict-demo-border); color: var(--fs-verdict-demo-text); }}
+.fs-verdict-offline {{ background: var(--fs-verdict-off-bg); border-color: var(--fs-verdict-off-border); color: var(--fs-verdict-off-text); }}
 .fs-verdict-title {{ font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif; font-weight: 800; font-size: 0.85rem; text-transform: uppercase; }}
 .fs-verdict-sub {{ font-size: 0.8rem; font-weight: 500; opacity: 0.92; }}
 
@@ -509,7 +604,9 @@ section[data-testid="stSidebar"] {{
 }}
 .fs-disease-card:hover {{ transform: translateY(-2px); box-shadow: var(--fs-shadow-md); }}
 
-.fs-sev-pill {{ display: inline-block; padding: 0.18rem 0.62rem; border-radius: 999px; font-size: 0.73rem; font-weight: 700; text-transform: uppercase; }}
+.fs-sev-pill {{ display: inline-block; padding: 0.18rem 0.62rem; border-radius: 999px; font-size: 0.73rem; font-weight: 700; text-transform: uppercase; border: 1px solid transparent; }}
+.fs-sev-high {{ background: var(--fs-sev-high-bg); border-color: var(--fs-sev-high-border); color: var(--fs-sev-high-text); }}
+.fs-sev-mod {{ background: var(--fs-sev-mod-bg); border-color: var(--fs-sev-mod-border); color: var(--fs-sev-mod-text); }}
 
 .fs-lookalike {{
     background: var(--fs-lookalike-bg);
@@ -526,14 +623,14 @@ section[data-testid="stSidebar"] {{
 .fs-node {{
     background: var(--fs-surface);
     border: 1px solid var(--fs-border);
-    border-top: 4px solid #10B981;
+    border-top: 4px solid var(--fs-accent);
     border-radius: 16px;
     padding: 1rem;
     box-shadow: var(--fs-shadow-sm);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }}
 .fs-node:hover {{ transform: translateY(-3px); box-shadow: var(--fs-shadow-md); }}
-.fs-node-step {{ font-size: 0.72rem; font-weight: 700; color: #10B981; text-transform: uppercase; letter-spacing: 0.05em; }}
+.fs-node-step {{ font-size: 0.72rem; font-weight: 700; color: var(--fs-accent-text); text-transform: uppercase; letter-spacing: 0.05em; }}
 .fs-node-title {{ font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif; font-weight: 700; font-size: 0.98rem; margin: 0.22rem 0 0.3rem 0; color: var(--fs-text); }}
 .fs-node-desc {{ font-size: 0.82rem; color: var(--fs-text-muted); line-height: 1.45; }}
 
@@ -559,13 +656,11 @@ section[data-testid="stSidebar"] {{
     line-height: 1.5;
     margin: 0.75rem 0;
 }}
-
-{dark_overrides}
 </style>
 """
 
 
-def inject_theme(theme: str = "light"):
+def inject_theme(theme: str = "dark"):
     st.markdown(_build_theme_css(theme), unsafe_allow_html=True)
 
 
@@ -709,15 +804,12 @@ def render_result_verification_banner(result_kind: str, advisory_source: str = "
     st.markdown(markup, unsafe_allow_html=True)
 
 
-def render_svg_confidence_gauge(confidence: float, is_demo: bool = False, lang: str = "en", theme: str = "light"):
+def render_svg_confidence_gauge(confidence: float, is_demo: bool = False, lang: str = "en", theme: str = "dark"):
     pct = max(0.0, min(1.0, confidence)) * 100.0
     radius = 44
     circumference = 2 * 3.14159265 * radius
     dash_offset = circumference * (1.0 - max(0.0, min(1.0, confidence)))
     stroke_color = "#F59E0B" if is_demo else ("#10B981" if pct >= 55 else "#EAB308")
-    track_color = "#1C3827" if theme == "dark" else "#E5EFE6"
-    score_fill = "#ECFDF5" if theme == "dark" else "#0F2417"
-    sub_fill = "#9CA3AF" if theme == "dark" else "#4A6352"
 
     label = ("डेमो स्कोर" if is_demo else "मॉडल विश्वास स्कोर") if lang == "hi" else ("Demo Score" if is_demo else "Model Confidence")
     sub = (
@@ -729,12 +821,12 @@ def render_svg_confidence_gauge(confidence: float, is_demo: bool = False, lang: 
     markup = f"""
 <div style="display:flex;align-items:center;gap:16px;padding:0.4rem 0;">
 <svg width="108" height="108" viewBox="0 0 108 108">
-<circle cx="54" cy="54" r="{radius}" fill="none" stroke="{track_color}" stroke-width="10"/>
+<circle cx="54" cy="54" r="{radius}" fill="none" stroke="var(--fs-prob-track)" stroke-width="10"/>
 <circle cx="54" cy="54" r="{radius}" fill="none" stroke="{stroke_color}" stroke-width="10"
 stroke-linecap="round" stroke-dasharray="{circumference:.2f}" stroke-dashoffset="{dash_offset:.2f}"
 transform="rotate(-90 54 54)"/>
-<text x="54" y="52" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="20" font-weight="800" fill="{score_fill}">{pct:.1f}%</text>
-<text x="54" y="69" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="{sub_fill}">SCORE</text>
+<text x="54" y="52" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="20" font-weight="800" fill="var(--fs-text)">{pct:.1f}%</text>
+<text x="54" y="69" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="var(--fs-text-muted)">SCORE</text>
 </svg>
 <div>
 <div style="font-family:'Plus Jakarta Sans','Noto Sans Devanagari',sans-serif;font-weight:700;font-size:1rem;color:var(--fs-text);">{html.escape(label)}</div>

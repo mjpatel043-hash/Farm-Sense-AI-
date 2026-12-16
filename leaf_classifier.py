@@ -13,7 +13,6 @@ Supports:
 from dataclasses import dataclass
 import importlib.util
 from typing import List, Optional, Tuple
-import numpy as np
 from PIL import Image
 import streamlit as st
 
@@ -98,6 +97,8 @@ def _run_keras_inference(image: Image.Image) -> Optional[PredictionResult]:
     if err or model is None or not labels:
         return None
     try:
+        import numpy as np
+
         x = image.convert("RGB").resize((224, 224))
         arr = np.asarray(x, dtype=np.float32)
         arr = (arr / 127.5) - 1.0
