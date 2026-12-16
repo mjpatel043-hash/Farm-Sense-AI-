@@ -742,7 +742,28 @@ def render_crop_assistant():
     if gemini_ok:
         st.success(f"🟢 {t('gemini_live_banner', lang_short)}")
     else:
-        st.info(f"🟡 {t('gemini_offline_banner', lang_short)}")
+        st.warning(f"🟡 {t('gemini_offline_banner', lang_short)}")
+        with st.expander(t("inline_key_title", lang_short), expanded=True):
+            c_key, c_btn = st.columns([2.2, 1])
+            with c_key:
+                inline_key = st.text_input(
+                    t("api_key_label", lang_short),
+                    value=st.session_state.runtime_gemini_key,
+                    type="password",
+                    placeholder=t("api_key_ph", lang_short),
+                    key="inline_gemini_key_input",
+                    label_visibility="collapsed",
+                )
+            with c_btn:
+                if st.button(t("inline_key_apply", lang_short), key="inline_activate_key", type="primary", use_container_width=True):
+                    st.session_state.runtime_gemini_key = inline_key.strip()
+                    with st.spinner("Testing..."):
+                        ok, msg = test_gemini_connection()
+                    if ok:
+                        st.success(msg)
+                        st.rerun()
+                    else:
+                        st.error(msg)
 
     # Build optional recent leaf scan context so chat can answer follow-ups about the user's leaf
     last_scan_summary = None
@@ -824,6 +845,8 @@ def render_crop_assistant():
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
             if msg["role"] == "assistant":
+                if msg.get("error"):
+                    st.caption(f"⚠️ Gemini fallback notice: {msg['error']}")
                 if msg.get("source"):
                     st.caption(f"{t('source_lbl', lang_short)}: {msg['source']}")
                 if idx == len(st.session_state.chat_history) - 1:
@@ -859,7 +882,12 @@ def render_crop_assistant():
             )
             full_text = st.write_stream(gen)
         st.session_state.chat_history.append(
-            {"role": "assistant", "content": str(full_text), "source": meta["source"]}
+            {
+                "role": "assistant",
+                "content": str(full_text),
+                "source": meta["source"],
+                "error": meta.get("error"),
+            }
         )
         st.rerun()
 

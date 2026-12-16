@@ -31,7 +31,6 @@ LOCAL_VIT_SUPPORTED_CROPS = ["Rice", "Wheat", "Corn", "Potato"]
 GEMINI_MODEL_CANDIDATES = [
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
-    "gemini-2.5-flash",
 ]
 
 CONFIDENCE_WARNING_THRESHOLD = 0.55

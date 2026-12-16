@@ -11,6 +11,7 @@ Supports:
 """
 
 from dataclasses import dataclass
+import importlib.util
 from typing import List, Optional, Tuple
 import numpy as np
 from PIL import Image
@@ -79,22 +80,17 @@ def load_custom_keras_model():
 
 
 def check_local_model_availability() -> Tuple[bool, str]:
-    try:
-        import torch  # noqa: F401
-        import transformers  # noqa: F401
+    if importlib.util.find_spec("torch") is not None and importlib.util.find_spec("transformers") is not None:
         return True, f"Ready (`{HF_LEAF_MODEL_ID}`)"
-    except ImportError:
-        return False, "ML libraries not installed"
+    return False, "ML libraries not installed"
 
 
 def check_custom_keras_availability() -> Tuple[bool, str]:
     if not (CUSTOM_MODEL_PATH.exists() and CUSTOM_LABELS_PATH.exists()):
         return False, "Not installed (optional for Cotton/Soybean)"
-    try:
-        import tensorflow  # noqa: F401
+    if importlib.util.find_spec("tensorflow") is not None:
         return True, "Custom `model/model.h5` ready"
-    except ImportError:
-        return False, "`model/model.h5` present (install `tensorflow` to run)"
+    return False, "`model/model.h5` present (install `tensorflow` to run)"
 
 
 def _run_keras_inference(image: Image.Image) -> Optional[PredictionResult]:

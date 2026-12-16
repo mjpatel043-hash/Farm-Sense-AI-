@@ -7,6 +7,7 @@ Optimized for low-latency farmer interaction:
 - Supports token streaming (`stream_crop_assistant`) for <1s time-to-first-token.
 """
 
+import importlib.util
 import os
 from typing import Dict, Generator, List, Optional, Tuple
 from PIL import Image
@@ -60,14 +61,20 @@ def _get_api_key() -> Optional[str]:
 @st.cache_resource(show_spinner=False)
 def _get_cached_genai_client(api_key: str):
     from google import genai
+    from google.genai import types
 
-    return genai.Client(api_key=api_key)
+    try:
+        opts = types.HttpOptions(
+            timeout=12000,
+            retry_options=types.HttpRetryOptions(attempts=2),
+        )
+        return genai.Client(api_key=api_key, http_options=opts)
+    except Exception:
+        return genai.Client(api_key=api_key)
 
 
 def is_gemini_configured() -> Tuple[bool, str]:
-    try:
-        from google import genai  # noqa: F401
-    except ImportError:
+    if importlib.util.find_spec("google.genai") is None:
         return False, "Missing `google-genai` package"
 
     try:
@@ -81,22 +88,24 @@ def is_gemini_configured() -> Tuple[bool, str]:
     return False, "No API key set (Offline Solutions Active)"
 
 
-def _build_fast_config(temperature: float, max_output_tokens: int = 480):
+def _build_fast_config(temperature: float, max_output_tokens: int = 480, use_thinking_zero: bool = True):
     from google.genai import types
 
-    try:
-        return types.GenerateContentConfig(
-            system_instruction=SAFETY_SYSTEM_RULES,
-            temperature=temperature,
-            max_output_tokens=max_output_tokens,
-            thinking_config=types.ThinkingConfig(thinking_budget=0),
-        )
-    except Exception:
-        return types.GenerateContentConfig(
-            system_instruction=SAFETY_SYSTEM_RULES,
-            temperature=temperature,
-            max_output_tokens=max_output_tokens,
-        )
+    if use_thinking_zero:
+        try:
+            return types.GenerateContentConfig(
+                system_instruction=SAFETY_SYSTEM_RULES,
+                temperature=temperature,
+                max_output_tokens=max_output_tokens,
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
+            )
+        except Exception:
+            pass
+    return types.GenerateContentConfig(
+        system_instruction=SAFETY_SYSTEM_RULES,
+        temperature=temperature,
+        max_output_tokens=max_output_tokens,
+    )
 
 
 def _generate_with_fallback_models(
@@ -113,23 +122,29 @@ def _generate_with_fallback_models(
     except ImportError:
         return None, None, "The `google-genai` library is not installed."
 
-    cfg = _build_fast_config(temperature=temperature, max_output_tokens=max_output_tokens)
+    cfg_fast = _build_fast_config(temperature=temperature, max_output_tokens=max_output_tokens, use_thinking_zero=True)
+    cfg_plain = _build_fast_config(temperature=temperature, max_output_tokens=max_output_tokens, use_thinking_zero=False)
     last_error = "Unknown API error"
 
     for model_name in GEMINI_MODEL_CANDIDATES:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=cfg,
-            )
-            if response and getattr(response, "text", None):
-                return response.text.strip(), model_name, None
-        except Exception as exc:
-            last_error = str(exc)
-            continue
+        for cfg in (cfg_fast, cfg_plain):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=cfg,
+                )
+                if response and getattr(response, "text", None):
+                    return response.text.strip(), model_name, None
+                break
+            except Exception as exc:
+                last_error = str(exc)
+                # Retry without thinking_config only if the model rejected it (400 / thinking)
+                if cfg is cfg_fast and ("thinking" in last_error.lower() or "400" in last_error):
+                    continue
+                break
 
-    return None, None, f"Gemini API unavailable ({last_error})."
+    return None, None, f"Gemini API error ({last_error})."
 
 
 def test_gemini_connection() -> Tuple[bool, str]:
@@ -299,39 +314,46 @@ def stream_crop_assistant(
         return (x for x in [offline_txt]), meta
 
     prompt = _build_chat_prompt(user_question, selected_crop, chat_history, language_hint, lang, last_scan_summary)
-    cfg = _build_fast_config(temperature=0.3, max_output_tokens=450)
+    cfg_fast = _build_fast_config(temperature=0.3, max_output_tokens=450, use_thinking_zero=True)
+    cfg_plain = _build_fast_config(temperature=0.3, max_output_tokens=450, use_thinking_zero=False)
 
     def _gen() -> Generator[str, None, None]:
         try:
             client = _get_cached_genai_client(api_key)
-        except ImportError:
+        except ImportError as exc:
+            meta["error"] = f"google-genai import error: {exc}"
             yield offline_chat_fallback(user_question, selected_crop, lang=lang)
             return
 
         last_err = None
         for model_name in GEMINI_MODEL_CANDIDATES:
-            emitted = False
-            try:
-                for chunk in client.models.generate_content_stream(
-                    model=model_name,
-                    contents=prompt,
-                    config=cfg,
-                ):
-                    txt = getattr(chunk, "text", None)
-                    if txt:
-                        emitted = True
-                        yield txt
-                if emitted:
-                    meta["source"] = f"Gemini AI ({model_name})"
-                    meta["fallback"] = False
-                    return
-            except Exception as exc:
-                last_err = str(exc)
-                if emitted:
-                    return
-                continue
+            for cfg in (cfg_fast, cfg_plain):
+                emitted = False
+                try:
+                    for chunk in client.models.generate_content_stream(
+                        model=model_name,
+                        contents=prompt,
+                        config=cfg,
+                    ):
+                        txt = getattr(chunk, "text", None)
+                        if txt:
+                            emitted = True
+                            yield txt
+                    if emitted:
+                        meta["source"] = f"Gemini AI ({model_name})"
+                        meta["fallback"] = False
+                        meta["error"] = None
+                        return
+                    break
+                except Exception as exc:
+                    last_err = str(exc)
+                    if emitted:
+                        return
+                    if cfg is cfg_fast and ("thinking" in last_err.lower() or "400" in last_err):
+                        continue
+                    break
 
-        meta["error"] = last_err
+        meta["error"] = last_err or "Gemini returned an empty stream."
         meta["source"] = "Offline Crop Assistant" if lang == "en" else "ऑफलाइन कृषि सहायक"
         yield offline_chat_fallback(user_question, selected_crop, lang=lang)
 

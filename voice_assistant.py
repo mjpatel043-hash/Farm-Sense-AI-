@@ -11,6 +11,7 @@ Provides:
 
 import asyncio
 import html
+import importlib.util
 import io
 import json
 import os
@@ -36,18 +37,8 @@ def clean_text_for_speech(text: str, max_chars: int = 1500) -> str:
 
 
 def check_voice_capabilities() -> Tuple[bool, str]:
-    has_edge = False
-    has_pyttsx3 = False
-    try:
-        import edge_tts  # noqa: F401
-        has_edge = True
-    except ImportError:
-        pass
-    try:
-        import pyttsx3  # noqa: F401
-        has_pyttsx3 = True
-    except ImportError:
-        pass
+    has_edge = importlib.util.find_spec("edge_tts") is not None
+    has_pyttsx3 = importlib.util.find_spec("pyttsx3") is not None
 
     if has_edge and has_pyttsx3:
         return True, "Hindi + English Neural Voice (`edge-tts`) & Offline WAV"
